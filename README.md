@@ -31,7 +31,7 @@ This guide gets the test environment running on Windows.
 
    Do not share or commit `.env`.
 
-## Start the test environment
+## Start the analysis workspace
 
 Run:
 
@@ -41,21 +41,23 @@ python -m streamlit run ui/streamlit_app.py
 
 The first time Streamlit starts, it may ask for an email address. Leave it blank and press **Enter** to continue. Your browser will then open the application.
 
-## Use the test environment
+## Use the analysis workspace
 
-1. **Open Test.** Dashboard, Simulations, and Reports are intentionally disabled. Click **Test**.
+1. **Open the workspace.** Overview, Simulations, and Reports are intentionally disabled. Click **Analysis workspace**.
 
-   ![Only the Test module is enabled](docs/screenshots/01-test-locked.png)
+   ![Only the analysis workspace is enabled](docs/screenshots/01-test-locked.png)
 
-2. **Start the environment.** Confirm that the sample data, API key, and model show **Ready**, then click **Start environment**. This step does not spend API credits.
+2. **Start the workspace.** Confirm that the sample dataset and model show **Ready**, then click **Start workspace**. A missing API key does not block Offline mode, and this step does not spend API credits.
 
    ![Environment readiness screen](docs/screenshots/02-environment-ready.png)
 
-3. **Run a test.** Use the included call-center sample or upload your own CSV. Select a numeric duration column, choose **OpenAI** or **Offline**, and click **Run test**. OpenAI mode makes exactly three bounded API calls.
+3. **Run an analysis.** Use the included call-center sample or upload your own CSV. Select a numeric duration column, choose **Offline** or **OpenAI**, and click **Run analysis**. Offline mode is the safe default. OpenAI mode makes exactly three bounded API calls.
 
-4. **Review the result.** Use the Overview, AI stages, Evidence, and API usage tabs. You can also download the JSON report.
+4. **Review the result.** Start with **Executive view** for the conclusion, missing operational inputs, and record quality. Use **Distribution fit** for the histogram, fitted density curves, cumulative comparison, box plot, and candidate ranking. **Data quality**, **Agent review**, and **Technical details** provide progressively deeper evidence. You can also download the JSON report.
 
    ![Completed offline test result](docs/screenshots/03-test-results.png)
+
+   ![Distribution-fit visualizations and candidate ranking](docs/screenshots/04-distribution-visualizations.png)
 
 ## Check your work
 

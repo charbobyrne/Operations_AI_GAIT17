@@ -13,22 +13,28 @@ def test_guided_offline_flow() -> None:
     app = AppTest.from_file(APP_PATH, default_timeout=10).run()
 
     assert [(button.label, button.disabled) for button in app.button] == [
-        ("Dashboard", True),
+        ("Overview", True),
         ("Simulations", True),
         ("Reports", True),
-        ("Test", False),
+        ("Analysis workspace", False),
     ]
 
-    find_button(app, "Test").click().run()
-    assert find_button(app, "Start environment").disabled is False
+    find_button(app, "Analysis workspace").click().run()
+    assert find_button(app, "Start workspace").disabled is False
 
-    find_button(app, "Start environment").click().run()
+    find_button(app, "Start workspace").click().run()
     assert app.radio[0].value == "Included call-center sample"
     assert app.selectbox[0].value == "handle_seconds"
+    assert app.selectbox[2].value == "Offline"
 
-    app.selectbox[2].select("Offline").run()
-    find_button(app, "Run test").click().run()
+    find_button(app, "Run analysis").click().run()
 
     assert not app.exception
-    assert any("Test complete" in message.value for message in app.success)
-    assert [metric.value for metric in app.metric[-4:]] == ["800", "695", "105", "217.39 seconds"]
+    assert [metric.value for metric in app.metric[-5:]] == ["800", "695", "105", "196.00", "217.39"]
+    assert [tab.label for tab in app.tabs] == [
+        "Executive view",
+        "Distribution fit",
+        "Data quality",
+        "Agent review",
+        "Technical details",
+    ]

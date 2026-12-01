@@ -2,6 +2,7 @@ import pandas as pd
 
 from app.ai.client import AIClient
 from app.ai.stages import run_ai_stages, run_placeholder_stages
+from app.analysis.distributions import build_distribution_analysis
 from app.analysis.statistics import analyze_duration_column
 from app.core.models import PipelineResult
 
@@ -13,6 +14,7 @@ def run_pipeline(
     ai_client: AIClient | None = None,
 ) -> PipelineResult:
     evidence = analyze_duration_column(frame, column, unit)
+    evidence, visualizations = build_distribution_analysis(frame, column, evidence)
     if ai_client is None:
         analyst, interpreter, critic = run_placeholder_stages(evidence)
         usage = []
@@ -21,6 +23,7 @@ def run_pipeline(
         usage = ai_client.usage_records
     return PipelineResult(
         evidence=evidence,
+        visualizations=visualizations,
         analyst=analyst,
         interpreter=interpreter,
         critic=critic,

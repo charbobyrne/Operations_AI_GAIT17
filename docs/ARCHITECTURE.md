@@ -30,8 +30,8 @@ Ownership means coordination responsibility, not exclusive access. All developer
 
 ## Next implementation milestones
 
-1. Add candidate distribution fitting and fit diagnostics to `app/analysis`.
-2. Define versioned response schemas and evaluation cases for each AI stage.
-3. Implement the OpenAI adapter with structured outputs, usage telemetry, and timeouts.
-4. Replace placeholder stages one at a time while retaining deterministic fallbacks.
-5. Add persistence for user confirmations and grounded follow-up questions.
+1. Define versioned response schemas and evaluation cases for each AI stage.
+2. Add repeatable quality, latency, token, and cost comparisons for supported models.
+3. Extend the output schema with prioritized recommendations that remain traceable to evidence.
+4. Add persistence for user confirmations and grounded follow-up questions.
+5. Evaluate whether the optional FastAPI boundary is needed for deployment.

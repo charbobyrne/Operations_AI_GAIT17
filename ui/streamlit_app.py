@@ -2,6 +2,7 @@ import json
 import sys
 from pathlib import Path
 
+import altair as alt
 import pandas as pd
 import streamlit as st
 from openai import OpenAIError
@@ -16,14 +17,254 @@ from app.data.csv_loader import CSVValidationError, candidate_numeric_columns, l
 from app.orchestration.pipeline import run_pipeline
 
 SAMPLE_DATA = ROOT / "sample_data" / "call_center_calls.csv"
+CHART_COLORS = ["#38bdf8", "#a78bfa", "#34d399", "#fb7185", "#fbbf24"]
 
-st.set_page_config(page_title="Operations AI Test Console", page_icon="🧪", layout="wide")
+
+def render_data_quality_chart(evidence) -> None:
+    exclusions = evidence.exclusions
+    frame = pd.DataFrame(
+        {
+            "category": ["Valid", "Blank", "Non-numeric", "Non-positive"],
+            "records": [
+                evidence.row_count_valid,
+                exclusions.blank,
+                exclusions.non_numeric,
+                exclusions.non_positive,
+            ],
+            "group": ["Records"] * 4,
+        }
+    )
+    chart = (
+        alt.Chart(frame)
+        .mark_bar(cornerRadius=5, height=34)
+        .encode(
+            x=alt.X("records:Q", title="Records", stack="zero"),
+            y=alt.Y("group:N", title=None, axis=None),
+            color=alt.Color(
+                "category:N",
+                title="Validation result",
+                scale=alt.Scale(
+                    domain=["Valid", "Blank", "Non-numeric", "Non-positive"],
+                    range=["#34d399", "#64748b", "#fbbf24", "#fb7185"],
+                ),
+            ),
+            tooltip=["category:N", "records:Q"],
+        )
+        .properties(height=95)
+    )
+    st.altair_chart(
+        chart,
+        width="stretch",
+        alt="Validated records compared with blank, non-numeric, and non-positive exclusions.",
+    )
+
+
+def render_distribution_chart(result) -> None:
+    histogram = pd.DataFrame(item.model_dump() for item in result.visualizations.histogram)
+    curves = pd.DataFrame(item.model_dump() for item in result.visualizations.distribution_curves)
+    bars = (
+        alt.Chart(histogram)
+        .mark_bar(color="#38bdf8", opacity=0.34, stroke="#38bdf8", strokeWidth=1)
+        .encode(
+            x=alt.X("start:Q", title=f"Duration ({result.evidence.unit})"),
+            x2="end:Q",
+            y=alt.Y("density:Q", title="Probability density"),
+            tooltip=[
+                alt.Tooltip("start:Q", title="From", format=".2f"),
+                alt.Tooltip("end:Q", title="To", format=".2f"),
+                alt.Tooltip("count:Q", title="Records"),
+            ],
+        )
+    )
+    if curves.empty:
+        st.altair_chart(
+            bars.properties(height=380),
+            width="stretch",
+            alt="Histogram of validated process durations; no candidate fit was available.",
+        )
+        return
+    lines = (
+        alt.Chart(curves)
+        .mark_line(strokeWidth=2.2)
+        .encode(
+            x=alt.X("x:Q", title=f"Duration ({result.evidence.unit})"),
+            y=alt.Y("density:Q", title="Probability density"),
+            color=alt.Color(
+                "label:N",
+                title="Candidate fit",
+                scale=alt.Scale(range=CHART_COLORS),
+            ),
+            tooltip=[
+                alt.Tooltip("label:N", title="Distribution"),
+                alt.Tooltip("x:Q", title="Duration", format=".2f"),
+                alt.Tooltip("density:Q", title="Density", format=".5f"),
+            ],
+        )
+    )
+    st.altair_chart(
+        (bars + lines).properties(height=380),
+        width="stretch",
+        alt="Histogram of validated durations with deterministic candidate distribution overlays.",
+    )
+
+
+def render_ecdf_chart(result) -> None:
+    observed = pd.DataFrame(item.model_dump() for item in result.visualizations.ecdf)
+    observed["Series"] = "Observed ECDF"
+    chart = (
+        alt.Chart(observed)
+        .mark_line(interpolate="step-after", color="#f8fafc", strokeWidth=3)
+        .encode(
+            x=alt.X("x:Q", title=f"Duration ({result.evidence.unit})"),
+            y=alt.Y(
+                "cumulative_probability:Q",
+                title="Cumulative probability",
+                scale=alt.Scale(domain=[0, 1]),
+            ),
+            tooltip=[
+                alt.Tooltip("x:Q", title="Duration", format=".2f"),
+                alt.Tooltip(
+                    "cumulative_probability:Q", title="Observed cumulative", format=".3f"
+                ),
+            ],
+        )
+    )
+    curves = pd.DataFrame(item.model_dump() for item in result.visualizations.distribution_curves)
+    if not curves.empty:
+        fitted = (
+            alt.Chart(curves)
+            .mark_line(strokeWidth=2, opacity=0.88)
+            .encode(
+                x=alt.X("x:Q", title=f"Duration ({result.evidence.unit})"),
+                y=alt.Y(
+                    "cumulative_probability:Q",
+                    title="Cumulative probability",
+                    scale=alt.Scale(domain=[0, 1]),
+                ),
+                color=alt.Color(
+                    "label:N",
+                    title="Candidate fit",
+                    scale=alt.Scale(range=CHART_COLORS),
+                ),
+                tooltip=[
+                    alt.Tooltip("label:N", title="Distribution"),
+                    alt.Tooltip("x:Q", title="Duration", format=".2f"),
+                    alt.Tooltip(
+                        "cumulative_probability:Q", title="Fitted cumulative", format=".3f"
+                    ),
+                ],
+            )
+        )
+        chart += fitted
+    st.altair_chart(
+        chart.properties(height=360),
+        width="stretch",
+        alt="Observed empirical cumulative distribution compared with candidate fitted distributions.",
+    )
+
+
+def render_box_summary(result) -> None:
+    box = result.visualizations.box_plot
+    frame = pd.DataFrame([box.model_dump() | {"series": result.evidence.column}])
+    whisker = (
+        alt.Chart(frame)
+        .mark_rule(color="#94a3b8", strokeWidth=3)
+        .encode(
+            x=alt.X("whisker_minimum:Q", title=f"Duration ({result.evidence.unit})"),
+            x2="whisker_maximum:Q",
+            y=alt.Y("series:N", title=None, axis=None),
+        )
+    )
+    box_mark = (
+        alt.Chart(frame)
+        .mark_bar(color="#38bdf8", opacity=0.65, size=42, cornerRadius=4)
+        .encode(x="first_quartile:Q", x2="third_quartile:Q", y="series:N")
+    )
+    median = (
+        alt.Chart(frame)
+        .mark_tick(color="#f8fafc", thickness=4, size=48)
+        .encode(x="median:Q", y="series:N")
+    )
+    endpoints = (
+        alt.Chart(frame)
+        .transform_fold(
+            ["whisker_minimum", "whisker_maximum"], as_=["endpoint", "value"]
+        )
+        .mark_tick(color="#94a3b8", thickness=3, size=28)
+        .encode(x="value:Q", y="series:N")
+    )
+    st.altair_chart(
+        (whisker + box_mark + median + endpoints).properties(height=120),
+        width="stretch",
+        alt=(
+            "Box-and-whisker summary of validated durations showing quartiles, median, and "
+            f"non-outlier range; {box.outlier_count} potential outliers."
+        ),
+    )
+    st.caption(
+        f"Potential outliers: **{box.outlier_count}** · Middle 50%: "
+        f"**{box.first_quartile:.2f}–{box.third_quartile:.2f} {result.evidence.unit}**"
+    )
+
+
+def render_fit_comparison(evidence) -> None:
+    if not evidence.distribution_fits:
+        st.info("This sample is too small or too uniform for a meaningful candidate-fit ranking.")
+        return
+    frame = pd.DataFrame(item.model_dump() for item in evidence.distribution_fits)
+    chart = (
+        alt.Chart(frame)
+        .mark_bar(cornerRadiusEnd=5)
+        .encode(
+            x=alt.X("ks_statistic:Q", title="KS distance (lower is better)"),
+            y=alt.Y("label:N", title=None, sort=alt.SortField(field="rank", order="ascending")),
+            color=alt.Color(
+                "delta_aic:Q",
+                title="ΔAIC",
+                scale=alt.Scale(scheme="blues", reverse=True),
+            ),
+            tooltip=[
+                alt.Tooltip("rank:Q", title="Rank"),
+                alt.Tooltip("label:N", title="Distribution"),
+                alt.Tooltip("ks_statistic:Q", title="KS distance", format=".4f"),
+                alt.Tooltip("ks_pvalue:Q", title="KS p-value", format=".4f"),
+                alt.Tooltip("aic:Q", title="AIC", format=".2f"),
+                alt.Tooltip("delta_aic:Q", title="ΔAIC", format=".2f"),
+            ],
+        )
+        .properties(height=240)
+    )
+    st.altair_chart(
+        chart,
+        width="stretch",
+        alt="Candidate distribution comparison using KS distance and delta AIC; lower is better.",
+    )
+
+
+st.set_page_config(page_title="Operations AI", page_icon="📊", layout="wide")
 st.markdown(
     """
     <style>
-    .block-container {max-width: 1180px; padding-top: 2rem;}
-    [data-testid="stMetric"] {background: var(--secondary-background-color); border: 1px solid rgba(128, 128, 128, .35); padding: 1rem; border-radius: .7rem;}
-    .status-card {border: 1px solid rgba(128, 128, 128, .35); border-radius: .8rem; padding: 1rem 1.2rem; background: var(--secondary-background-color);}
+    .block-container {max-width: 1280px; padding-top: 1.8rem; padding-bottom: 3rem;}
+    [data-testid="stMetric"] {
+        background: linear-gradient(145deg, rgba(56,189,248,.10), var(--secondary-background-color));
+        border: 1px solid rgba(125, 211, 252, .22);
+        padding: 1rem 1.1rem;
+        border-radius: 14px;
+    }
+    [data-testid="stMetricValue"] {font-weight: 700;}
+    .hero {
+        padding: 1.4rem 1.6rem;
+        border: 1px solid rgba(125, 211, 252, .20);
+        border-radius: 18px;
+        background: linear-gradient(125deg, rgba(14,165,233,.16), rgba(139,92,246,.08));
+        margin-bottom: 1.25rem;
+    }
+    .eyebrow {color: #7dd3fc; font-size: .78rem; letter-spacing: .12em; text-transform: uppercase; font-weight: 700;}
+    .status-ready {border-left: 5px solid #34d399; padding: .9rem 1rem; background: rgba(52,211,153,.08); border-radius: 8px;}
+    .status-blocked {border-left: 5px solid #fb7185; padding: .9rem 1rem; background: rgba(251,113,133,.08); border-radius: 8px;}
+    .section-note {color: #94a3b8; margin-top: -.45rem; margin-bottom: .8rem;}
+    div[data-testid="stVerticalBlockBorderWrapper"] {border-color: rgba(148,163,184,.22); border-radius: 14px;}
     </style>
     """,
     unsafe_allow_html=True,
@@ -40,68 +281,79 @@ for key, default in {
 settings = get_settings()
 
 with st.sidebar:
-    st.title("Operations AI")
-    st.caption("Prototype workspace")
-    st.button("Dashboard", disabled=True, width="stretch")
+    st.markdown("## Operations AI")
+    st.caption("Evidence-first process analytics")
+    st.divider()
+    st.button("Overview", disabled=True, width="stretch")
     st.button("Simulations", disabled=True, width="stretch")
     st.button("Reports", disabled=True, width="stretch")
-    if st.button("Test", type="primary", width="stretch"):
+    if st.button("Analysis workspace", type="primary", width="stretch"):
         st.session_state.test_open = True
     st.divider()
-    st.caption("Other modules remain locked while the test environment is under development.")
+    st.caption("Prototype · bounded to three model calls per live run")
 
-st.title("Test Environment")
-st.caption("Run the full data-to-AI pipeline in a controlled workspace.")
+st.markdown(
+    """
+    <div class="hero">
+      <div class="eyebrow">Operations intelligence workspace</div>
+      <h1 style="margin:.25rem 0 .35rem 0;">Process-time analysis you can audit</h1>
+      <div style="color:#cbd5e1;">Validate uploaded data, compare service-time distributions,
+      and produce a grounded operational interpretation.</div>
+    </div>
+    """,
+    unsafe_allow_html=True,
+)
 
 if not st.session_state.test_open:
-    left, right = st.columns([2, 1])
+    left, right = st.columns([1.7, 1])
     with left:
-        st.subheader("Prototype access")
+        st.subheader("A guided, evidence-first workflow")
         st.write(
-            "Select **Test** in the sidebar to open the only active module. Dashboard, "
-            "Simulations, and Reports are intentionally disabled."
+            "Open the **Analysis workspace** to inspect a sample dataset or upload your own CSV. "
+            "The backend calculates every number and chart; the AI stages explain and critique "
+            "only the validated evidence."
         )
-    with right:
-        st.markdown(
-            '<div class="status-card"><b>Environment</b><br>Not started<br><br>'
-            '<b>Available module</b><br>Test only</div>',
-            unsafe_allow_html=True,
-        )
+        st.markdown("**Workflow:** Prepare data → Run analysis → Review evidence → Export report")
+    with right, st.container(border=True):
+        st.markdown("#### Workspace status")
+        st.write("**Environment:** Not started")
+        st.write("**Available module:** Analysis workspace")
+        st.write("**Live-call ceiling:** 3")
     st.stop()
 
-st.subheader("1. Start the environment")
+st.markdown("### 1 · Prepare the environment")
 ready_items = {
-    "Sample data": SAMPLE_DATA.exists(),
-    "OpenAI key": bool(settings.openai_api_key),
+    "Sample dataset": SAMPLE_DATA.exists(),
     "Primary model": bool(settings.openai_model_primary),
+    "OpenAI key": bool(settings.openai_api_key),
 }
 status_columns = st.columns(len(ready_items))
 for status_column, (label, ready) in zip(status_columns, ready_items.items(), strict=True):
-    status_column.metric(label, "Ready" if ready else "Missing")
+    status_column.metric(label, "Ready" if ready else "Optional" if label == "OpenAI key" else "Missing")
 
+required_ready = ready_items["Sample dataset"] and ready_items["Primary model"]
 if not st.session_state.environment_running:
-    if not all(ready_items.values()):
-        st.error("The environment is missing a required item. Check `.env` and the sample data folder.")
-        st.button("Start environment", disabled=True, width="stretch")
+    if not required_ready:
+        st.error("The sample dataset or primary-model configuration is missing.")
+        st.button("Start workspace", disabled=True, width="stretch")
         st.stop()
-
     st.info(
-        "Starting initializes the same pipeline used by `scripts/run_e2e_demo.py`. "
-        "No API credits are used until you run a test."
+        "Starting prepares the local pipeline. It does not spend API credits. "
+        "Without a configured key, the workspace remains available in Offline mode."
     )
-    if st.button("Start environment", type="primary", width="stretch"):
-        OpenAIClient(settings)
+    if st.button("Start workspace", type="primary", width="stretch"):
         st.session_state.environment_running = True
         st.rerun()
     st.stop()
 
-st.success("Environment running — OpenAI configuration and sample data are ready.")
+st.success("Workspace ready. No API call has been made.")
 
-st.subheader("2. Select test data")
+st.markdown("### 2 · Choose the data and run mode")
 source = st.radio(
     "Data source",
     ["Included call-center sample", "Upload my own CSV"],
     horizontal=True,
+    label_visibility="collapsed",
 )
 
 try:
@@ -128,18 +380,21 @@ default_column = candidates.index("handle_seconds") if "handle_seconds" in candi
 control_left, control_middle, control_right = st.columns([2, 1, 1])
 column = control_left.selectbox("Duration column", candidates, index=default_column)
 unit = control_middle.selectbox("Unit", ["seconds", "minutes", "hours"])
-mode = control_right.selectbox("Pipeline mode", ["OpenAI", "Offline"])
+available_modes = ["Offline"] + (["OpenAI"] if settings.openai_api_key else [])
+mode = control_right.selectbox("Pipeline mode", available_modes)
 
-with st.expander(f"Preview {data_label} — {len(data)} rows", expanded=False):
-    st.dataframe(data.head(25), width="stretch")
+with st.expander(f"Preview · {data_label} · {len(data):,} rows", expanded=False):
+    st.dataframe(data.head(25), width="stretch", hide_index=True)
 
-st.subheader("3. Run and inspect")
-st.caption("The OpenAI mode makes three API calls: analyst, interpreter, and critic.")
+if mode == "OpenAI":
+    st.caption("Live mode will make exactly three bounded calls: analyst, interpreter, and critic.")
+else:
+    st.caption("Offline mode runs the full deterministic pipeline without API credits.")
 
-if st.button("Run test", type="primary", width="stretch"):
+if st.button("Run analysis", type="primary", width="stretch"):
     st.session_state.pipeline_result = None
     try:
-        with st.spinner("Running validation, statistics, and AI stages..."):
+        with st.spinner("Validating data, fitting distributions, and preparing the report..."):
             ai_client = OpenAIClient(settings) if mode == "OpenAI" else None
             st.session_state.pipeline_result = run_pipeline(
                 data,
@@ -148,69 +403,149 @@ if st.button("Run test", type="primary", width="stretch"):
                 ai_client=ai_client,
             )
     except (AnalysisError, OpenAIError, RuntimeError, ValueError) as exc:
-        st.error(f"Test failed: {exc}")
+        st.error(f"Analysis failed: {exc}")
 
 result = st.session_state.pipeline_result
 if result is None:
     st.stop()
 
 evidence = result.evidence
-st.success("Test complete. The result below is grounded in the computed evidence package.")
-first, second, third, fourth = st.columns(4)
-first.metric("Input rows", evidence.row_count_original)
-second.metric("Valid rows", evidence.row_count_valid)
-third.metric("Excluded", evidence.exclusions.total)
-fourth.metric("Mean", f"{evidence.statistics.mean:.2f} {evidence.unit}")
-
-overview_tab, stages_tab, evidence_tab, usage_tab = st.tabs(
-    ["Overview", "AI stages", "Evidence", "API usage"]
+blocked = result.critic.blocking
+status_class = "status-blocked" if blocked else "status-ready"
+status_title = "Review required" if blocked else "Analysis complete"
+st.markdown("### 3 · Review the result")
+st.markdown(
+    f'<div class="{status_class}"><b>{status_title}</b><br>{result.critic.summary}</div>',
+    unsafe_allow_html=True,
 )
-with overview_tab:
-    stats = evidence.statistics
-    st.dataframe(
-        pd.DataFrame(
-            {
-                "Metric": ["Count", "Mean", "Median", "Std. deviation", "Minimum", "Maximum"],
-                "Value": [
-                    stats.count,
-                    stats.mean,
-                    stats.median,
-                    stats.standard_deviation,
-                    stats.minimum,
-                    stats.maximum,
-                ],
-            }
-        ),
-        hide_index=True,
-        width="stretch",
+
+first, second, third, fourth, fifth = st.columns(5)
+first.metric("Input rows", f"{evidence.row_count_original:,}")
+second.metric("Valid rows", f"{evidence.row_count_valid:,}")
+third.metric("Excluded", f"{evidence.exclusions.total:,}")
+fourth.metric("Median", f"{evidence.statistics.median:.2f}")
+fifth.metric("Mean", f"{evidence.statistics.mean:.2f}")
+
+executive_tab, distribution_tab, quality_tab, agents_tab, technical_tab = st.tabs(
+    ["Executive view", "Distribution fit", "Data quality", "Agent review", "Technical details"]
+)
+
+with executive_tab:
+    left, right = st.columns([1.15, 1])
+    with left, st.container(border=True):
+        st.markdown("#### What the evidence supports")
+        st.write(result.interpreter.summary)
+        if evidence.distribution_fits:
+            best = evidence.distribution_fits[0]
+            st.markdown(
+                f"**Leading candidate:** {best.label} · KS distance `{best.ks_statistic:.4f}` "
+                f"· ΔAIC `{best.delta_aic:.2f}`"
+            )
+        else:
+            st.warning("No reliable candidate distribution ranking is available.")
+    with right, st.container(border=True):
+        st.markdown("#### Before making an operational claim")
+        for missing in evidence.missing_information:
+            st.markdown(f"- {missing.capitalize()}")
+        st.caption("Service times alone do not establish a bottleneck or resource requirement.")
+    st.markdown("#### Record quality")
+    render_data_quality_chart(evidence)
+
+with distribution_tab:
+    st.markdown("#### Observed shape and candidate density curves")
+    st.markdown(
+        '<div class="section-note">Curves are calculated by SciPy from validated durations. '
+        "A leading candidate is not proof of the true process distribution.</div>",
+        unsafe_allow_html=True,
     )
-with stages_tab:
-    for stage in (result.analyst, result.interpreter, result.critic):
-        with st.container(border=True):
-            st.markdown(f"### {stage.stage}")
-            st.write(stage.summary)
-            if stage.blocking:
-                st.error("This stage marked the result as blocking.")
-            for warning in stage.warnings:
-                st.warning(warning)
-with evidence_tab:
-    st.json(evidence.model_dump())
-with usage_tab:
-    if result.usage:
+    render_distribution_chart(result)
+    comparison_left, comparison_right = st.columns([1.2, 1])
+    with comparison_left:
+        st.markdown("#### Cumulative fit")
+        render_ecdf_chart(result)
+    with comparison_right:
+        st.markdown("#### Candidate ranking")
+        render_fit_comparison(evidence)
+        if evidence.distribution_fits:
+            fit_table = pd.DataFrame(
+                {
+                    "Rank": [fit.rank for fit in evidence.distribution_fits],
+                    "Candidate": [fit.label for fit in evidence.distribution_fits],
+                    "KS distance": [fit.ks_statistic for fit in evidence.distribution_fits],
+                    "ΔAIC": [fit.delta_aic for fit in evidence.distribution_fits],
+                }
+            )
+            st.dataframe(
+                fit_table,
+                hide_index=True,
+                width="stretch",
+                column_config={
+                    "KS distance": st.column_config.NumberColumn(format="%.4f"),
+                    "ΔAIC": st.column_config.NumberColumn(format="%.2f"),
+                },
+            )
+
+with quality_tab:
+    st.markdown("#### Validation outcome")
+    render_data_quality_chart(evidence)
+    stat_left, stat_right = st.columns([1.25, 1])
+    with stat_left:
+        st.markdown("#### Spread and potential outliers")
+        render_box_summary(result)
+    with stat_right:
+        st.markdown("#### Descriptive statistics")
+        stats = evidence.statistics
         st.dataframe(
-            pd.DataFrame(record.model_dump() for record in result.usage),
+            pd.DataFrame(
+                {
+                    "Metric": ["Count", "Mean", "Median", "Std. deviation", "Minimum", "Maximum"],
+                    "Value": [
+                        stats.count,
+                        stats.mean,
+                        stats.median,
+                        stats.standard_deviation,
+                        stats.minimum,
+                        stats.maximum,
+                    ],
+                }
+            ),
             hide_index=True,
             width="stretch",
+            column_config={"Value": st.column_config.NumberColumn(format="%.3f")},
         )
-        st.metric("Total tokens", sum(record.total_tokens for record in result.usage))
-    else:
-        st.info("Offline mode does not use API tokens.")
+
+with agents_tab:
+    for stage in (result.analyst, result.interpreter, result.critic):
+        with st.container(border=True):
+            heading_left, heading_right = st.columns([4, 1])
+            heading_left.markdown(f"#### {stage.stage}")
+            heading_right.markdown("**Blocked**" if stage.blocking else "**Passed**")
+            st.write(stage.summary)
+            for warning in stage.warnings:
+                st.warning(warning)
+
+with technical_tab:
+    technical_left, technical_right = st.columns([1.4, 1])
+    with technical_left:
+        st.markdown("#### Evidence package")
+        st.json(evidence.model_dump())
+    with technical_right:
+        st.markdown("#### API usage")
+        if result.usage:
+            st.dataframe(
+                pd.DataFrame(record.model_dump() for record in result.usage),
+                hide_index=True,
+                width="stretch",
+            )
+            st.metric("Total tokens", sum(record.total_tokens for record in result.usage))
+        else:
+            st.info("Offline mode used no product API tokens.")
 
 report_json = json.dumps(result.model_dump(), indent=2)
 st.download_button(
-    "Download JSON report",
+    "Download complete JSON report",
     data=report_json,
-    file_name="operations_ai_test_report.json",
+    file_name="operations_ai_analysis_report.json",
     mime="application/json",
     width="stretch",
 )

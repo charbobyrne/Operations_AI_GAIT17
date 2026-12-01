@@ -20,6 +20,55 @@ class DescriptiveStatistics(BaseModel):
     maximum: float
 
 
+class DistributionFitResult(BaseModel):
+    name: str
+    label: str
+    parameters: dict[str, float]
+    ks_statistic: float
+    ks_pvalue: float
+    aic: float
+    delta_aic: float = 0
+    rank: int = 0
+
+
+class HistogramBin(BaseModel):
+    start: float
+    end: float
+    count: int
+    density: float
+
+
+class DistributionCurvePoint(BaseModel):
+    distribution: str
+    label: str
+    x: float
+    density: float
+    cumulative_probability: float
+
+
+class ECDFPoint(BaseModel):
+    x: float
+    cumulative_probability: float
+
+
+class BoxPlotSummary(BaseModel):
+    whisker_minimum: float
+    first_quartile: float
+    median: float
+    third_quartile: float
+    whisker_maximum: float
+    lower_fence: float
+    upper_fence: float
+    outlier_count: int
+
+
+class VisualizationData(BaseModel):
+    histogram: list[HistogramBin] = Field(default_factory=list)
+    distribution_curves: list[DistributionCurvePoint] = Field(default_factory=list)
+    ecdf: list[ECDFPoint] = Field(default_factory=list)
+    box_plot: BoxPlotSummary
+
+
 class EvidencePackage(BaseModel):
     column: str
     unit: str
@@ -27,6 +76,7 @@ class EvidencePackage(BaseModel):
     row_count_valid: int
     exclusions: ExclusionSummary
     statistics: DescriptiveStatistics
+    distribution_fits: list[DistributionFitResult] = Field(default_factory=list)
     known_facts: list[str] = Field(default_factory=list)
     missing_information: list[str] = Field(default_factory=lambda: ["arrival rate", "number of resources"])
 
@@ -48,6 +98,7 @@ class AIUsageRecord(BaseModel):
 
 class PipelineResult(BaseModel):
     evidence: EvidencePackage
+    visualizations: VisualizationData
     analyst: AIStageResult
     interpreter: AIStageResult
     critic: AIStageResult

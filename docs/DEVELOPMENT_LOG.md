@@ -77,3 +77,27 @@ Add one entry for every meaningful repository change. Keep entries concise and n
 
 - Add an AI log entry in the same change whenever an assistant materially contributes to project work.
 - Record live product API usage only when a developer manually initiates a bounded run.
+
+## 2026-11-30 - Deterministic distribution analysis and GUI redesign
+
+### Added
+
+- Added deterministic exponential, gamma, lognormal, and Weibull fitting with AIC ranking, delta AIC, and Kolmogorov-Smirnov diagnostics in `app/analysis`.
+- Added typed histogram, density, cumulative distribution, empirical cumulative distribution, and box-plot data to the pipeline result.
+- Added an Altair-based visualization workspace with executive, distribution-fit, data-quality, agent-review, and technical-detail views.
+- Added clearer evidence qualification, missing-input callouts, responsive metric cards, chart descriptions, and an offline-first workflow.
+- Added distribution-analysis tests and refreshed the documented GUI screenshots.
+
+### Validation
+
+- `python -m pytest` (11 passed)
+- `python -m ruff check .`
+- `python -m compileall -q app ui scripts`
+- `python scripts\\run_e2e_demo.py --offline`
+- Headless Streamlit walkthrough and screenshot inspection
+
+### Next work
+
+- Define stage-specific versioned response schemas and evaluation fixtures.
+- Add a repeatable model-quality, latency, token, and cost scorecard.
+- Add prioritized recommendations to the output agent while preserving evidence traceability.

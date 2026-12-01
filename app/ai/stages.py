@@ -28,7 +28,9 @@ def run_ai_stages(evidence: EvidencePackage, client: AIClient) -> tuple[AIStageR
         task="data_analyst",
         instructions=(
             "You are the data analyst stage. Describe data quality, exclusions, and what the "
-            "computed statistics establish. Do not diagnose a bottleneck. " + COMMON_RULES
+            "computed statistics and distribution-fit diagnostics establish. A ranked fit is a "
+            "candidate, not proof of the true distribution. Do not diagnose a bottleneck. "
+            + COMMON_RULES
         ),
         evidence=evidence,
         response_type=AIStageResult,
@@ -38,7 +40,8 @@ def run_ai_stages(evidence: EvidencePackage, client: AIClient) -> tuple[AIStageR
         task="interpreter",
         instructions=(
             "You are the operations interpreter stage. Explain the computed evidence in plain "
-            "language and identify what additional data is required for operational conclusions. "
+            "language, describe the best supported candidate fit with its uncertainty, and "
+            "identify what additional data is required for operational conclusions. "
             + COMMON_RULES
         ),
         evidence=InterpretationContext(evidence=evidence, analyst=analyst),
@@ -71,11 +74,18 @@ def run_placeholder_stages(evidence: EvidencePackage) -> tuple[AIStageResult, ..
         ),
         warnings=["AI analysis has not been enabled; this is a deterministic placeholder."],
     )
+    fit_summary = (
+        f" The leading candidate is {evidence.distribution_fits[0].label}, but the fit should "
+        "remain qualified until diagnostics and alternatives are reviewed."
+        if evidence.distribution_fits
+        else " No reliable distribution ranking was produced for this sample."
+    )
     interpreter = AIStageResult(
         stage="Interpreter",
         summary=(
             f"The mean observed duration is {evidence.statistics.mean:.2f} "
-            f"{evidence.unit}; no bottleneck conclusion can be made from service times alone."
+            f"{evidence.unit}.{fit_summary} no bottleneck conclusion can be made from service "
+            "times alone."
         ),
         warnings=[f"Missing: {item}." for item in evidence.missing_information],
     )

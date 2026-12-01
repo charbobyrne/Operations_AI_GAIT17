@@ -1,0 +1,178 @@
+import math
+import warnings
+from collections.abc import Sequence
+
+import numpy as np
+import pandas as pd
+from scipy import stats
+
+from app.core.models import (
+    BoxPlotSummary,
+    DistributionCurvePoint,
+    DistributionFitResult,
+    ECDFPoint,
+    EvidencePackage,
+    HistogramBin,
+    VisualizationData,
+)
+
+DISTRIBUTIONS = (
+    ("exponential", "Exponential", stats.expon, ("loc", "scale")),
+    ("gamma", "Gamma", stats.gamma, ("shape", "loc", "scale")),
+    ("lognormal", "Lognormal", stats.lognorm, ("shape", "loc", "scale")),
+    ("weibull", "Weibull", stats.weibull_min, ("shape", "loc", "scale")),
+)
+
+
+def _valid_values(frame: pd.DataFrame, column: str) -> np.ndarray:
+    numeric = pd.to_numeric(frame[column], errors="coerce")
+    return numeric[numeric.gt(0)].to_numpy(dtype=float)
+
+
+def _fit_candidates(values: np.ndarray) -> list[tuple[DistributionFitResult, object, Sequence[float]]]:
+    if len(values) < 5 or np.allclose(values, values[0]):
+        return []
+
+    fitted: list[tuple[DistributionFitResult, object, Sequence[float]]] = []
+    for name, label, distribution, parameter_names in DISTRIBUTIONS:
+        try:
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore")
+                parameters = distribution.fit(values, floc=0)
+                log_likelihood = float(np.sum(distribution.logpdf(values, *parameters)))
+                ks_statistic, ks_pvalue = stats.kstest(values, distribution.cdf, args=parameters)
+            if not all(
+                math.isfinite(value)
+                for value in (log_likelihood, float(ks_statistic), float(ks_pvalue))
+            ):
+                continue
+            aic = 2 * len(parameters) - 2 * log_likelihood
+            fitted.append(
+                (
+                    DistributionFitResult(
+                        name=name,
+                        label=label,
+                        parameters={
+                            parameter_name: float(value)
+                            for parameter_name, value in zip(parameter_names, parameters, strict=True)
+                        },
+                        ks_statistic=float(ks_statistic),
+                        ks_pvalue=float(ks_pvalue),
+                        aic=float(aic),
+                    ),
+                    distribution,
+                    parameters,
+                )
+            )
+        except (FloatingPointError, RuntimeError, ValueError):
+            continue
+
+    fitted.sort(key=lambda item: item[0].aic)
+    if not fitted:
+        return []
+    best_aic = fitted[0][0].aic
+    ranked: list[tuple[DistributionFitResult, object, Sequence[float]]] = []
+    for rank, (result, distribution, parameters) in enumerate(fitted, start=1):
+        ranked.append(
+            (
+                result.model_copy(update={"rank": rank, "delta_aic": result.aic - best_aic}),
+                distribution,
+                parameters,
+            )
+        )
+    return ranked
+
+
+def _histogram(values: np.ndarray) -> list[HistogramBin]:
+    if np.allclose(values, values[0]):
+        half_width = max(abs(values[0]) * 0.05, 0.5)
+        edges = np.array([values[0] - half_width, values[0] + half_width])
+    else:
+        bin_count = max(5, min(30, math.ceil(math.sqrt(len(values)))))
+        edges = np.linspace(float(values.min()), float(values.max()), bin_count + 1)
+    counts, _ = np.histogram(values, bins=edges)
+    densities, _ = np.histogram(values, bins=edges, density=True)
+    return [
+        HistogramBin(
+            start=float(edges[index]),
+            end=float(edges[index + 1]),
+            count=int(counts[index]),
+            density=float(densities[index]),
+        )
+        for index in range(len(counts))
+    ]
+
+
+def _ecdf(values: np.ndarray, maximum_points: int = 250) -> list[ECDFPoint]:
+    ordered = np.sort(values)
+    if len(ordered) > maximum_points:
+        indices = np.unique(np.linspace(0, len(ordered) - 1, maximum_points, dtype=int))
+    else:
+        indices = np.arange(len(ordered))
+    return [
+        ECDFPoint(
+            x=float(ordered[index]),
+            cumulative_probability=float((index + 1) / len(ordered)),
+        )
+        for index in indices
+    ]
+
+
+def _box_plot(values: np.ndarray) -> BoxPlotSummary:
+    first_quartile, median, third_quartile = np.quantile(values, [0.25, 0.5, 0.75])
+    interquartile_range = third_quartile - first_quartile
+    lower_fence = first_quartile - 1.5 * interquartile_range
+    upper_fence = third_quartile + 1.5 * interquartile_range
+    inliers = values[(values >= lower_fence) & (values <= upper_fence)]
+    return BoxPlotSummary(
+        whisker_minimum=float(inliers.min()),
+        first_quartile=float(first_quartile),
+        median=float(median),
+        third_quartile=float(third_quartile),
+        whisker_maximum=float(inliers.max()),
+        lower_fence=float(lower_fence),
+        upper_fence=float(upper_fence),
+        outlier_count=int(((values < lower_fence) | (values > upper_fence)).sum()),
+    )
+
+
+def build_distribution_analysis(
+    frame: pd.DataFrame,
+    column: str,
+    evidence: EvidencePackage,
+) -> tuple[EvidencePackage, VisualizationData]:
+    values = _valid_values(frame, column)
+    fitted = _fit_candidates(values)
+    fits = [result for result, _, _ in fitted]
+
+    x_min = max(0.0, float(values.min()) * 0.8)
+    x_max = float(values.max()) * 1.05
+    if math.isclose(x_min, x_max):
+        x_min = max(0.0, x_min - 0.5)
+        x_max += 0.5
+    x_values = np.linspace(x_min, x_max, 140)
+    curves: list[DistributionCurvePoint] = []
+    for result, distribution, parameters in fitted:
+        densities = distribution.pdf(x_values, *parameters)
+        cumulative = distribution.cdf(x_values, *parameters)
+        curves.extend(
+            DistributionCurvePoint(
+                distribution=result.name,
+                label=result.label,
+                x=float(x_value),
+                density=float(density),
+                cumulative_probability=float(cdf),
+            )
+            for x_value, density, cdf in zip(x_values, densities, cumulative, strict=True)
+            if math.isfinite(float(density)) and math.isfinite(float(cdf))
+        )
+
+    return (
+        evidence.model_copy(update={"distribution_fits": fits}),
+        VisualizationData(
+            histogram=_histogram(values),
+            distribution_curves=curves,
+            ecdf=_ecdf(values),
+            box_plot=_box_plot(values),
+        ),
+    )

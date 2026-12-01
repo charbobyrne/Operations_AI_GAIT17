@@ -54,3 +54,14 @@ Do not include API keys, secrets, sensitive data, verbatim private prompts, or h
 - **Verification:** Confirmed the redundant directory contained only one empty subdirectory; documentation review and repository checks.
 - **Product OpenAI API usage:** None.
 - **Human follow-up:** Future entries should be added during the same change that used AI assistance.
+
+## 2026-11-30 - Visualization and analysis workspace upgrade
+
+- **Assistant or tool:** OpenAI Codex development agent; Selenium used only for local visual verification.
+- **Objective:** Improve the GUI and add useful, statistically grounded visualizations without delegating calculations to an LLM.
+- **AI contribution:** Implemented deterministic distribution fitting and chart-data builders; redesigned the Streamlit workflow and result hierarchy; added Altair charts, typed result models, tests, documentation, and refreshed screenshots.
+- **Decisions influenced:** Keep one chart library in the interface; default to Offline mode; present conclusions before diagnostics; qualify fit rankings as candidates rather than proof; keep all statistics in `app/analysis` and expose chart-ready values through orchestration.
+- **Files affected:** `app/analysis/distributions.py`, `app/core/models.py`, `app/orchestration/pipeline.py`, `app/ai/stages.py`, `ui/streamlit_app.py`, tests, `pyproject.toml`, README, architecture notes, logs, and screenshots.
+- **Verification:** Eleven automated tests, Ruff, compilation, offline end-to-end execution, local Streamlit walkthrough, and screenshot inspection.
+- **Product OpenAI API usage:** None. Automated and visual validation used Offline mode and did not spend API credits.
+- **Human follow-up:** Review the candidate-fit presentation with the team and define the output agent's prioritized recommendation schema.
