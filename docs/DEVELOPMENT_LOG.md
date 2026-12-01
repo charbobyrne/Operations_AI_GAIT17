@@ -101,3 +101,26 @@ Add one entry for every meaningful repository change. Keep entries concise and n
 - Define stage-specific versioned response schemas and evaluation fixtures.
 - Add a repeatable model-quality, latency, token, and cost scorecard.
 - Add prioritized recommendations to the output agent while preserving evidence traceability.
+
+## 2026-11-30 - Versioned final report contract
+
+### Added
+
+- Added strict, modular `FinalReportV1` models for status, data quality, findings, candidate fit, recommendations, graph captions, evidence references, and grounding decisions.
+- Made the third bounded AI call the Output and Grounding Agent and retained a derived legacy critic view during consumer migration.
+- Added an Offline report composer that produces the same schema without an API key or product API usage.
+- Updated the GUI and JSON export to consume the canonical final report and show prioritized next actions.
+- Added `docs/FINAL_REPORT_CONTRACT.md` with team ownership, evidence-reference, versioning, review, and compatibility rules.
+- Added validation tests for strict fields and contradictory status/grounding combinations.
+
+### Validation
+
+- `python -m pytest` (14 passed during implementation)
+- Confirmed the pipeline still performs at most three AI calls per live run.
+- Confirmed Offline mode produces `schema_version: 1.0`.
+
+### Next work
+
+- Define versioned analyst and interpreter schemas with evidence references.
+- Add saved final-report evaluation fixtures for ready, needs-information, and blocked cases.
+- Remove the legacy critic compatibility field after all consumers migrate to `final_report`.

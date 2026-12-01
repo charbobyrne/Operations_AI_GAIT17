@@ -62,7 +62,9 @@ def main() -> int:
     print(f"Valid rows: {result.evidence.row_count_valid}")
     print(f"Excluded rows: {result.evidence.exclusions.total}")
     print(f"Mean: {result.evidence.statistics.mean:.2f} {args.unit}")
-    print(f"Critic blocking: {result.critic.blocking}")
+    print(f"Report schema: {result.final_report.schema_version}")
+    print(f"Report status: {result.final_report.run_status.value}")
+    print(f"Grounding passed: {result.final_report.grounding.passed}")
     if result.usage:
         print(f"API tokens: {sum(record.total_tokens for record in result.usage)}")
     print(f"Report written to: {args.output}")

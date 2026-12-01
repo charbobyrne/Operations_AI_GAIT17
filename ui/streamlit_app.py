@@ -1,5 +1,6 @@
 import json
 import sys
+from html import escape
 from pathlib import Path
 
 import altair as alt
@@ -387,7 +388,9 @@ with st.expander(f"Preview · {data_label} · {len(data):,} rows", expanded=Fals
     st.dataframe(data.head(25), width="stretch", hide_index=True)
 
 if mode == "OpenAI":
-    st.caption("Live mode will make exactly three bounded calls: analyst, interpreter, and critic.")
+    st.caption(
+        "Live mode makes exactly three bounded calls: analyst, interpreter, and output grounding."
+    )
 else:
     st.caption("Offline mode runs the full deterministic pipeline without API credits.")
 
@@ -410,12 +413,14 @@ if result is None:
     st.stop()
 
 evidence = result.evidence
-blocked = result.critic.blocking
+report = result.final_report
+blocked = not report.grounding.passed
 status_class = "status-blocked" if blocked else "status-ready"
 status_title = "Review required" if blocked else "Analysis complete"
 st.markdown("### 3 · Review the result")
 st.markdown(
-    f'<div class="{status_class}"><b>{status_title}</b><br>{result.critic.summary}</div>',
+    f'<div class="{status_class}"><b>{status_title}</b><br>'
+    f"{escape(report.grounding.summary)}</div>",
     unsafe_allow_html=True,
 )
 
@@ -434,7 +439,7 @@ with executive_tab:
     left, right = st.columns([1.15, 1])
     with left, st.container(border=True):
         st.markdown("#### What the evidence supports")
-        st.write(result.interpreter.summary)
+        st.write(report.executive_summary)
         if evidence.distribution_fits:
             best = evidence.distribution_fits[0]
             st.markdown(
@@ -445,9 +450,18 @@ with executive_tab:
             st.warning("No reliable candidate distribution ranking is available.")
     with right, st.container(border=True):
         st.markdown("#### Before making an operational claim")
-        for missing in evidence.missing_information:
+        for missing in report.missing_information:
             st.markdown(f"- {missing.capitalize()}")
         st.caption("Service times alone do not establish a bottleneck or resource requirement.")
+    if report.recommendations:
+        st.markdown("#### Recommended next actions")
+        for recommendation in report.recommendations:
+            with st.container(border=True):
+                st.markdown(
+                    f"**{recommendation.priority.value.capitalize()} priority · "
+                    f"{recommendation.action}**"
+                )
+                st.caption(recommendation.rationale)
     st.markdown("#### Record quality")
     render_data_quality_chart(evidence)
 
@@ -527,8 +541,11 @@ with agents_tab:
 with technical_tab:
     technical_left, technical_right = st.columns([1.4, 1])
     with technical_left:
-        st.markdown("#### Evidence package")
-        st.json(evidence.model_dump())
+        st.markdown("#### Final report contract")
+        st.caption(f"Schema version {report.schema_version}")
+        st.json(report.model_dump())
+        with st.expander("Source evidence package"):
+            st.json(evidence.model_dump())
     with technical_right:
         st.markdown("#### API usage")
         if result.usage:

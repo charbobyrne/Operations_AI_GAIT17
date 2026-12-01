@@ -65,3 +65,14 @@ Do not include API keys, secrets, sensitive data, verbatim private prompts, or h
 - **Verification:** Eleven automated tests, Ruff, compilation, offline end-to-end execution, local Streamlit walkthrough, and screenshot inspection.
 - **Product OpenAI API usage:** None. Automated and visual validation used Offline mode and did not spend API credits.
 - **Human follow-up:** Review the candidate-fit presentation with the team and define the output agent's prioritized recommendation schema.
+
+## 2026-11-30 - Versioned Output and Grounding contract
+
+- **Assistant or tool:** OpenAI Codex development agent.
+- **Objective:** Give all three developers a modular, flexible, and enforceable target for final pipeline output.
+- **AI contribution:** Designed and implemented `FinalReportV1`, evidence-reference models, status invariants, prioritized recommendations, graph captions, Offline composition, the third-stage structured-output prompt, compatibility adaptation, UI consumption, tests, and team documentation.
+- **Decisions influenced:** Preserve the three-call limit by combining output composition and grounding in the third stage; keep `EvidencePackage` authoritative; require evidence references for material sections; version serialized contracts explicitly; retain a temporary critic adapter for incremental migration.
+- **Files affected:** Core report and pipeline models, AI stages, orchestration, Streamlit UI, end-to-end script, tests, README, architecture, contract documentation, and project logs.
+- **Verification:** Fourteen tests during implementation, strict-schema rejection tests, status-invariant tests, and Offline pipeline validation.
+- **Product OpenAI API usage:** None. All implementation and tests used local or fake clients.
+- **Human follow-up:** Team review of field names and status meanings; then define versioned analyst and interpreter contracts and add evaluation fixtures.

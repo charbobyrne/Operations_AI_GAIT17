@@ -28,10 +28,18 @@ Ownership means coordination responsibility, not exclusive access. All developer
 5. Model name, prompt version, latency, tokens, and estimated cost will be recorded for evaluations.
 6. API keys remain in each developer's untracked `.env` file.
 
+## Final output contract
+
+`PipelineResult.final_report` is the canonical consumer-facing output and uses the strict,
+versioned `FinalReportV1` schema. The third bounded model call is the Output and Grounding Agent;
+it composes the report and performs the final grounding decision without increasing the API-call
+ceiling. Offline mode produces the same contract. See [FINAL_REPORT_CONTRACT.md](FINAL_REPORT_CONTRACT.md)
+for ownership, evidence-reference, compatibility, and versioning rules.
+
 ## Next implementation milestones
 
-1. Define versioned response schemas and evaluation cases for each AI stage.
+1. Define distinct versioned response schemas and evaluation cases for the analyst and interpreter.
 2. Add repeatable quality, latency, token, and cost comparisons for supported models.
-3. Extend the output schema with prioritized recommendations that remain traceable to evidence.
+3. Add saved evaluation fixtures for ready, needs-information, and blocked final reports.
 4. Add persistence for user confirmations and grounded follow-up questions.
 5. Evaluate whether the optional FastAPI boundary is needed for deployment.

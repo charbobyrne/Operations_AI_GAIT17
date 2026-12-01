@@ -1,5 +1,7 @@
 from pydantic import BaseModel, Field
 
+from app.core.report_models import FinalReportV1
+
 
 class ExclusionSummary(BaseModel):
     blank: int = 0
@@ -102,5 +104,6 @@ class PipelineResult(BaseModel):
     analyst: AIStageResult
     interpreter: AIStageResult
     critic: AIStageResult
+    final_report: FinalReportV1
     ai_enabled: bool = False
     usage: list[AIUsageRecord] = Field(default_factory=list)
