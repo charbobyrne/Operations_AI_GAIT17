@@ -124,3 +124,25 @@ Add one entry for every meaningful repository change. Keep entries concise and n
 - Define versioned analyst and interpreter schemas with evidence references.
 - Add saved final-report evaluation fixtures for ready, needs-information, and blocked cases.
 - Remove the legacy critic compatibility field after all consumers migrate to `final_report`.
+
+## 2026-11-30 - Versioned analyst and interpreter reports
+
+### Added
+
+- Added strict `AnalystReportV1` and `InterpreterReportV1` contracts with explicit status, observations, conclusions, limitations, missing inputs, unsupported questions, and next actions.
+- Added unique observation and conclusion identifiers so downstream claims have traceable lineage.
+- Added deterministic validation that rejects Interpreter conclusions referencing unknown or Analyst-unsafe observations and actions referencing unknown conclusions.
+- Updated all three live-compatible stages and the Offline pipeline to produce the same versioned contract shapes while preserving the three-call ceiling.
+- Added canonical upstream reports to `PipelineResult`, with temporary `AIStageResult` compatibility views for existing consumers.
+- Added technical GUI inspection of both reports and documented responsibilities, failure ownership, and contract evolution.
+
+### Validation
+
+- Added version, strict-schema, status, unsafe-observation, unknown-observation, and pipeline lineage tests.
+- Automated tests, Ruff, compilation, and Offline end-to-end validation are required before handoff.
+
+### Next work
+
+- Add reusable evaluation fixtures for ready, limited, needs-information, and blocked cases.
+- Resolve evidence field paths against the actual serialized source objects.
+- Quarantine AI-generated conclusions and recommendations when final grounding is blocked.

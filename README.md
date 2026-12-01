@@ -70,4 +70,6 @@ For project structure and developer responsibilities, see [docs/ARCHITECTURE.md]
 
 For the shared Output and Grounding Agent schema, see [docs/FINAL_REPORT_CONTRACT.md](docs/FINAL_REPORT_CONTRACT.md).
 
+For the Data Analyst and Interpreter schemas, see [docs/STAGE_REPORT_CONTRACTS.md](docs/STAGE_REPORT_CONTRACTS.md).
+
 For the three-developer agent ownership, sprint schedule, and definition of done, see [docs/TEAM_EXECUTION_PLAN.md](docs/TEAM_EXECUTION_PLAN.md).

@@ -1,6 +1,7 @@
 from pydantic import BaseModel
 
 from app.ai.client import AIClient
+from app.core.lineage import validate_stage_lineage
 from app.core.models import AIStageResult, EvidencePackage
 from app.core.report_models import (
     CandidateFitConclusion,
@@ -15,17 +16,27 @@ from app.core.report_models import (
     RunStatus,
     SupportedFinding,
 )
+from app.core.stage_models import (
+    AnalysisStatus,
+    AnalystDistributionAssessment,
+    AnalystObservation,
+    AnalystReportV1,
+    InterpretationStatus,
+    InterpreterConclusion,
+    InterpreterNextAction,
+    InterpreterReportV1,
+)
 
 
 class InterpretationContext(BaseModel):
     evidence: EvidencePackage
-    analyst: AIStageResult
+    analyst: AnalystReportV1
 
 
 class CritiqueContext(BaseModel):
     evidence: EvidencePackage
-    analyst: AIStageResult
-    interpreter: AIStageResult
+    analyst: AnalystReportV1
+    interpreter: InterpreterReportV1
 
 
 COMMON_RULES = """
@@ -38,31 +49,33 @@ the proposed interpretation is unsafe or materially unsupported.
 
 def run_ai_stages(
     evidence: EvidencePackage, client: AIClient
-) -> tuple[AIStageResult, AIStageResult, FinalReportV1]:
+) -> tuple[AnalystReportV1, InterpreterReportV1, FinalReportV1]:
     analyst = client.generate(
         task="data_analyst",
         instructions=(
-            "You are the data analyst stage. Describe data quality, exclusions, and what the "
-            "computed statistics and distribution-fit diagnostics establish. A ranked fit is a "
-            "candidate, not proof of the true distribution. Do not diagnose a bottleneck. "
+            "You are the Data Analyst Agent. Produce AnalystReportV1. Every observation must "
+            "reference exact deterministic evidence fields and state whether it is safe for the "
+            "Interpreter to use. Assess data quality and candidate-fit diagnostics, but do not "
+            "diagnose bottlenecks or make operational recommendations. Use schema_version 1.0. "
             + COMMON_RULES
         ),
         evidence=evidence,
-        response_type=AIStageResult,
+        response_type=AnalystReportV1,
     )
-    analyst = analyst.model_copy(update={"stage": "Data analyst"})
     interpreter = client.generate(
         task="interpreter",
         instructions=(
-            "You are the operations interpreter stage. Explain the computed evidence in plain "
-            "language, describe the best supported candidate fit with its uncertainty, and "
-            "identify what additional data is required for operational conclusions. "
+            "You are the Interpreter and Simulation Input Agent. Produce InterpreterReportV1. "
+            "Every conclusion must cite one or more analyst observation IDs marked safe for "
+            "interpretation. Identify required operational inputs and unsupported questions. "
+            "Recommendations may collect missing inputs or prepare a supported next step, but "
+            "must not invent capacity, staffing, causality, or bottlenecks. Use schema_version 1.0. "
             + COMMON_RULES
         ),
         evidence=InterpretationContext(evidence=evidence, analyst=analyst),
-        response_type=AIStageResult,
+        response_type=InterpreterReportV1,
     )
-    interpreter = interpreter.model_copy(update={"stage": "Interpreter"})
+    validate_stage_lineage(analyst, interpreter)
     final_report = client.generate(
         task="output_grounding",
         instructions=(
@@ -81,6 +94,27 @@ def run_ai_stages(
     return analyst, interpreter, final_report
 
 
+def build_legacy_stage_views(
+    analyst: AnalystReportV1,
+    interpreter: InterpreterReportV1,
+) -> tuple[AIStageResult, AIStageResult]:
+    """Compatibility views for consumers migrating to versioned upstream contracts."""
+
+    analyst_view = AIStageResult(
+        stage="Data analyst",
+        summary=analyst.data_quality_summary,
+        warnings=analyst.warnings + analyst.limitations,
+        blocking=analyst.analysis_status == AnalysisStatus.BLOCKED,
+    )
+    interpreter_view = AIStageResult(
+        stage="Interpreter",
+        summary=interpreter.summary,
+        warnings=interpreter.warnings,
+        blocking=interpreter.interpretation_status == InterpretationStatus.BLOCKED,
+    )
+    return analyst_view, interpreter_view
+
+
 def build_legacy_critic(final_report: FinalReportV1) -> AIStageResult:
     """Compatibility view for consumers migrating from the former critic result."""
 
@@ -94,32 +128,9 @@ def build_legacy_critic(final_report: FinalReportV1) -> AIStageResult:
 
 def run_placeholder_stages(
     evidence: EvidencePackage,
-) -> tuple[AIStageResult, AIStageResult, FinalReportV1]:
+) -> tuple[AnalystReportV1, InterpreterReportV1, FinalReportV1]:
     """Return transparent local results while API prompts are under development."""
 
-    analyst = AIStageResult(
-        stage="Data analyst",
-        summary=(
-            f"Validated {evidence.row_count_valid} of {evidence.row_count_original} rows "
-            f"from '{evidence.column}'."
-        ),
-        warnings=["AI analysis has not been enabled; this is a deterministic placeholder."],
-    )
-    fit_summary = (
-        f" The leading candidate is {evidence.distribution_fits[0].label}, but the fit should "
-        "remain qualified until diagnostics and alternatives are reviewed."
-        if evidence.distribution_fits
-        else " No reliable distribution ranking was produced for this sample."
-    )
-    interpreter = AIStageResult(
-        stage="Interpreter",
-        summary=(
-            f"The mean observed duration is {evidence.statistics.mean:.2f} "
-            f"{evidence.unit}.{fit_summary} no bottleneck conclusion can be made from service "
-            "times alone."
-        ),
-        warnings=[f"Missing: {item}." for item in evidence.missing_information],
-    )
     statistics_ref = EvidenceReference(
         source="evidence",
         field_path="statistics",
@@ -141,6 +152,82 @@ def run_placeholder_stages(
         field_path="distribution_fits[0]",
         supports="The leading candidate is ranked by deterministic fit diagnostics.",
     )
+    analyst = AnalystReportV1(
+        analysis_status=AnalysisStatus.READY,
+        data_quality_summary=(
+            f"Validated {evidence.row_count_valid} of {evidence.row_count_original} rows "
+            f"from '{evidence.column}'."
+        ),
+        supported_observations=[
+            AnalystObservation(
+                observation_id="duration_summary",
+                category="descriptive",
+                statement=(
+                    f"The observed mean duration is {evidence.statistics.mean:.2f} "
+                    f"{evidence.unit}."
+                ),
+                evidence=[statistics_ref],
+            ),
+            AnalystObservation(
+                observation_id="operational_inputs_missing",
+                category="limitation",
+                statement="Service durations alone do not establish capacity or bottlenecks.",
+                qualification="Arrival rate and resource count are required.",
+                evidence=[missing_ref],
+            ),
+        ],
+        distribution_assessment=AnalystDistributionAssessment(
+            selected_candidate=fit.label if fit else None,
+            evidence_strength=EvidenceStrength.MODERATE if fit else EvidenceStrength.NOT_ASSESSED,
+            qualification=(
+                "This is the leading tested candidate, not proof of the process distribution."
+                if fit
+                else "No reliable distribution ranking was produced for this sample."
+            ),
+            evidence=[fit_ref] if fit else [],
+        ),
+        limitations=["Operational conclusions require arrival and resource information."],
+        missing_fields=evidence.missing_information,
+        warnings=["Offline mode used deterministic analyst composition."],
+    )
+    fit_summary = (
+        f" The leading candidate is {fit.label}, but the fit remains qualified."
+        if fit
+        else " No reliable distribution ranking was produced for this sample."
+    )
+    interpreter = InterpreterReportV1(
+        interpretation_status=InterpretationStatus.NEEDS_MORE_INFORMATION,
+        summary=(
+            f"The mean observed duration is {evidence.statistics.mean:.2f} "
+            f"{evidence.unit}.{fit_summary} no bottleneck conclusion can be made from service "
+            "times alone."
+        ),
+        conclusions=[
+            InterpreterConclusion(
+                conclusion_id="capacity_not_determined",
+                statement="Capacity and bottlenecks cannot be determined from service times alone.",
+                source_observation_ids=["operational_inputs_missing"],
+                required_inputs=evidence.missing_information,
+                evidence=[missing_ref],
+            )
+        ],
+        required_operational_inputs=evidence.missing_information,
+        unsupported_questions=[
+            "Where is the bottleneck?",
+            "How many resources are required?",
+        ],
+        recommended_next_actions=[
+            InterpreterNextAction(
+                action_id="collect_operational_inputs",
+                priority=RecommendationPriority.HIGH,
+                action="Collect arrival-rate and resource-count inputs.",
+                rationale="These inputs are required before capacity conclusions are supported.",
+                source_conclusion_ids=["capacity_not_determined"],
+            )
+        ],
+        warnings=["Offline mode used deterministic interpreter composition."],
+    )
+    validate_stage_lineage(analyst, interpreter)
     final_report = FinalReportV1(
         run_status=RunStatus.NEEDS_MORE_INFORMATION,
         executive_summary=interpreter.summary,

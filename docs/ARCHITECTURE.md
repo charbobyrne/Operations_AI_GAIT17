@@ -36,10 +36,17 @@ it composes the report and performs the final grounding decision without increas
 ceiling. Offline mode produces the same contract. See [FINAL_REPORT_CONTRACT.md](FINAL_REPORT_CONTRACT.md)
 for ownership, evidence-reference, compatibility, and versioning rules.
 
+## Upstream agent contracts
+
+`PipelineResult.analyst_report` and `PipelineResult.interpreter_report` are the canonical versioned
+upstream outputs. Interpreter conclusions must reference Analyst observation IDs that are marked
+safe for interpretation; deterministic lineage validation runs before final report composition.
+See [STAGE_REPORT_CONTRACTS.md](STAGE_REPORT_CONTRACTS.md) for responsibilities and failure ownership.
+
 ## Next implementation milestones
 
-1. Define distinct versioned response schemas and evaluation cases for the analyst and interpreter.
+1. Add saved evaluation fixtures for ready, limited, needs-information, and blocked agent reports.
 2. Add repeatable quality, latency, token, and cost comparisons for supported models.
-3. Add saved evaluation fixtures for ready, needs-information, and blocked final reports.
+3. Resolve evidence field paths deterministically and quarantine blocked final-report content.
 4. Add persistence for user confirmations and grounded follow-up questions.
 5. Evaluate whether the optional FastAPI boundary is needed for deployment.

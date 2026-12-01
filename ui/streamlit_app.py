@@ -546,6 +546,10 @@ with technical_tab:
         st.json(report.model_dump())
         with st.expander("Source evidence package"):
             st.json(evidence.model_dump())
+        with st.expander("AnalystReportV1"):
+            st.json(result.analyst_report.model_dump())
+        with st.expander("InterpreterReportV1"):
+            st.json(result.interpreter_report.model_dump())
     with technical_right:
         st.markdown("#### API usage")
         if result.usage:

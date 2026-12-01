@@ -17,15 +17,16 @@ The implementation is in `app/core/report_models.py`. Deterministic evidence rem
 
 ### Data Analyst Agent
 
-- Produces validated observations about data quality and descriptive evidence.
+- Produces `AnalystReportV1` with validated observations about data quality and descriptive evidence.
 - Does not write directly to the final report.
 - Makes its supported claims available to the Output Agent through its typed stage result.
 
 ### Interpreter Agent
 
-- Explains supported operational meaning and identifies missing inputs.
+- Produces `InterpreterReportV1`, explains supported operational meaning, and identifies missing inputs.
 - Does not introduce new statistics or bypass grounding.
 - Makes its supported conclusions available to the Output Agent through its typed stage result.
+- Links every conclusion to Analyst observation IDs marked safe for interpretation.
 
 ### Output and Grounding Agent
 

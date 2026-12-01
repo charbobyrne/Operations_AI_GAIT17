@@ -10,6 +10,15 @@ from app.core.report_models import (
     GroundingDecision,
     RunStatus,
 )
+from app.core.stage_models import (
+    AnalysisStatus,
+    AnalystDistributionAssessment,
+    AnalystObservation,
+    AnalystReportV1,
+    InterpretationStatus,
+    InterpreterConclusion,
+    InterpreterReportV1,
+)
 from app.orchestration.pipeline import run_pipeline
 
 
@@ -31,12 +40,42 @@ class FakeAIClient:
         self.usage_records.append(
             AIUsageRecord(task=task, model="fake-model", input_tokens=10, output_tokens=5, total_tokens=15)
         )
-        if response_type is FinalReportV1:
-            reference = EvidenceReference(
-                source="evidence",
-                field_path="statistics",
-                supports="Supports the test report.",
+        reference = EvidenceReference(
+            source="evidence",
+            field_path="statistics",
+            supports="Supports the test report.",
+        )
+        if response_type is AnalystReportV1:
+            return AnalystReportV1(
+                analysis_status=AnalysisStatus.READY,
+                data_quality_summary="Test data is usable.",
+                supported_observations=[
+                    AnalystObservation(
+                        observation_id="duration_summary",
+                        category="descriptive",
+                        statement="Durations were summarized.",
+                        evidence=[reference],
+                    )
+                ],
+                distribution_assessment=AnalystDistributionAssessment(
+                    qualification="No fit conclusion is needed for this test."
+                ),
             )
+        if response_type is InterpreterReportV1:
+            return InterpreterReportV1(
+                interpretation_status=InterpretationStatus.NEEDS_MORE_INFORMATION,
+                summary="More operational inputs are required.",
+                conclusions=[
+                    InterpreterConclusion(
+                        conclusion_id="inputs_required",
+                        statement="Arrival rate is required.",
+                        source_observation_ids=["duration_summary"],
+                        required_inputs=["arrival rate"],
+                    )
+                ],
+                required_operational_inputs=["arrival rate"],
+            )
+        if response_type is FinalReportV1:
             return FinalReportV1(
                 run_status=RunStatus.NEEDS_MORE_INFORMATION,
                 executive_summary="Completed output grounding.",
@@ -51,7 +90,7 @@ class FakeAIClient:
                 missing_information=["arrival rate"],
                 grounding=GroundingDecision(passed=True, summary="Grounding passed."),
             )
-        return response_type(stage="ignored", summary=f"Completed {task}.", blocking=False)
+        raise AssertionError(f"Unexpected response type for {task}: {response_type}")
 
 
 def test_pipeline_returns_three_stages() -> None:
@@ -60,6 +99,8 @@ def test_pipeline_returns_three_stages() -> None:
     assert result.interpreter.stage == "Interpreter"
     assert result.critic.stage == "Output and grounding"
     assert result.final_report.schema_version == "1.0"
+    assert result.analyst_report.schema_version == "1.0"
+    assert result.interpreter_report.schema_version == "1.0"
     assert "no bottleneck conclusion" in result.interpreter.summary
 
 
@@ -81,3 +122,4 @@ def test_pipeline_runs_all_ai_stages_and_records_usage() -> None:
     ]
     assert sum(record.total_tokens for record in result.usage) == 45
     assert result.final_report.schema_version == "1.0"
+    assert result.analyst_report.supported_observations[0].observation_id == "duration_summary"

@@ -76,3 +76,14 @@ Do not include API keys, secrets, sensitive data, verbatim private prompts, or h
 - **Verification:** Fourteen tests during implementation, strict-schema rejection tests, status-invariant tests, and Offline pipeline validation.
 - **Product OpenAI API usage:** None. All implementation and tests used local or fake clients.
 - **Human follow-up:** Team review of field names and status meanings; then define versioned analyst and interpreter contracts and add evaluation fixtures.
+
+## 2026-11-30 - Versioned upstream agent reports
+
+- **Assistant or tool:** OpenAI Codex development agent.
+- **Objective:** Distribute grounding responsibility upstream so the Output Agent receives interpretable, traceable Analyst and Interpreter results instead of repairing generic summaries.
+- **AI contribution:** Designed and implemented `AnalystReportV1`, `InterpreterReportV1`, observation and conclusion IDs, deterministic lineage validation, live-compatible prompts, Offline composition, compatibility views, tests, UI inspection, and team documentation.
+- **Decisions influenced:** Make the Analyst own safe-for-interpretation observations; require the Interpreter to cite those observation IDs; require next actions to cite Interpreter conclusions; validate lineage before the Output Agent call; preserve the three-call safety ceiling and incremental consumer migration.
+- **Files affected:** Stage models, lineage validator, AI stages, pipeline models and orchestration, GUI, tests, architecture, README, stage-contract documentation, and project logs.
+- **Verification:** Automated schema, lineage, pipeline, lint, compilation, and Offline end-to-end checks; no live model calls.
+- **Product OpenAI API usage:** None. Tests use deterministic Offline output or a fake client.
+- **Human follow-up:** The Analyst and Interpreter owners should review field names, statuses, and lineage rules before extending prompts or evaluation fixtures.
