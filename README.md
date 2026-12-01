@@ -66,6 +66,12 @@ python -m pytest
 python -m ruff check .
 ```
 
+## Optional local report chatbot
+
+The **Ask report** tab can use Docker Model Runner on the same PC to explain a completed report without OpenAI API charges. The chatbot is read-only, performs one bounded local call per question, and requires valid citations to report fields.
+
+For the one-time Docker setup and `.env` settings, see [docs/LOCAL_REPORT_CHAT.md](docs/LOCAL_REPORT_CHAT.md).
+
 For project structure and developer responsibilities, see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 For the shared Output and Grounding Agent schema, see [docs/FINAL_REPORT_CONTRACT.md](docs/FINAL_REPORT_CONTRACT.md).

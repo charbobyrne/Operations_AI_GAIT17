@@ -13,6 +13,9 @@ sys.path.insert(0, str(ROOT))
 
 from app.ai.client import OpenAIClient
 from app.analysis.statistics import AnalysisError
+from app.chat.client import DockerModelRunnerClient
+from app.chat.models import ChatMessage
+from app.chat.service import ReportChatService
 from app.core.config import get_settings
 from app.data.csv_loader import CSVValidationError, candidate_numeric_columns, load_csv
 from app.orchestration.pipeline import run_pipeline
@@ -275,6 +278,7 @@ for key, default in {
     "test_open": False,
     "environment_running": False,
     "pipeline_result": None,
+    "chat_transcript": [],
 }.items():
     if key not in st.session_state:
         st.session_state[key] = default
@@ -396,6 +400,7 @@ else:
 
 if st.button("Run analysis", type="primary", width="stretch"):
     st.session_state.pipeline_result = None
+    st.session_state.chat_transcript = []
     try:
         with st.spinner("Validating data, fitting distributions, and preparing the report..."):
             ai_client = OpenAIClient(settings) if mode == "OpenAI" else None
@@ -431,8 +436,15 @@ third.metric("Excluded", f"{evidence.exclusions.total:,}")
 fourth.metric("Median", f"{evidence.statistics.median:.2f}")
 fifth.metric("Mean", f"{evidence.statistics.mean:.2f}")
 
-executive_tab, distribution_tab, quality_tab, agents_tab, technical_tab = st.tabs(
-    ["Executive view", "Distribution fit", "Data quality", "Agent review", "Technical details"]
+executive_tab, distribution_tab, quality_tab, agents_tab, chat_tab, technical_tab = st.tabs(
+    [
+        "Executive view",
+        "Distribution fit",
+        "Data quality",
+        "Agent review",
+        "Ask report",
+        "Technical details",
+    ]
 )
 
 with executive_tab:
@@ -537,6 +549,80 @@ with agents_tab:
             st.write(stage.summary)
             for warning in stage.warnings:
                 st.warning(warning)
+
+with chat_tab:
+    st.markdown("#### Ask about this completed report")
+    st.caption(
+        "The local chatbot can explain only the current validated report. It cannot rerun agents, "
+        "change results, or make unsupported operational claims."
+    )
+    if not settings.local_ai_enabled:
+        st.info(
+            "Local chat is disabled. Complete the Docker Model Runner setup in the README, then "
+            "set `LOCAL_AI_ENABLED=true` in `.env` and restart Streamlit."
+        )
+    else:
+        local_client = DockerModelRunnerClient(
+            base_url=settings.local_ai_base_url,
+            model=settings.local_ai_model,
+            timeout_seconds=settings.local_ai_timeout_seconds,
+            max_output_tokens=settings.local_ai_max_output_tokens,
+        )
+        if st.button("Check local model connection"):
+            try:
+                with st.spinner("Checking Docker Model Runner..."):
+                    local_client.health_check()
+                st.success(f"Connected to local model `{settings.local_ai_model}`.")
+            except (OpenAIError, RuntimeError) as exc:
+                st.error(f"Local model is unavailable: {exc}")
+
+        for message in st.session_state.chat_transcript:
+            with st.chat_message(message["role"]):
+                st.write(message["content"])
+                for citation in message.get("citations", []):
+                    st.caption(
+                        f"Source: `{citation['source']}.{citation['field_path']}` — "
+                        f"{citation['explanation']}"
+                    )
+                for limitation in message.get("limitations", []):
+                    st.warning(limitation)
+
+        question = st.chat_input(
+            "Ask a question about this report",
+            max_chars=settings.local_ai_max_question_characters,
+        )
+        if question:
+            history = [
+                ChatMessage(role=message["role"], content=message["content"])
+                for message in st.session_state.chat_transcript
+            ]
+            st.session_state.chat_transcript.append({"role": "user", "content": question})
+            try:
+                service = ReportChatService(
+                    local_client,
+                    max_input_characters=settings.local_ai_max_input_characters,
+                    max_history_messages=settings.local_ai_max_history_messages,
+                    max_question_characters=settings.local_ai_max_question_characters,
+                )
+                with st.spinner("Asking the local report assistant..."):
+                    answer = service.ask(result, question, history)
+                st.session_state.chat_transcript.append(
+                    {
+                        "role": "assistant",
+                        "content": answer.answer,
+                        "citations": [item.model_dump() for item in answer.citations],
+                        "limitations": answer.limitations,
+                    }
+                )
+                st.rerun()
+            except (OpenAIError, RuntimeError, ValueError) as exc:
+                st.session_state.chat_transcript.append(
+                    {
+                        "role": "assistant",
+                        "content": f"The local assistant could not answer safely: {exc}",
+                    }
+                )
+                st.rerun()
 
 with technical_tab:
     technical_left, technical_right = st.columns([1.4, 1])

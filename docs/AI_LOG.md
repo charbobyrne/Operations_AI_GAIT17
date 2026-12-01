@@ -87,3 +87,14 @@ Do not include API keys, secrets, sensitive data, verbatim private prompts, or h
 - **Verification:** Automated schema, lineage, pipeline, lint, compilation, and Offline end-to-end checks; no live model calls.
 - **Product OpenAI API usage:** None. Tests use deterministic Offline output or a fake client.
 - **Human follow-up:** The Analyst and Interpreter owners should review field names, statuses, and lineage rules before extending prompts or evaluation fixtures.
+
+## 2026-12-01 - Local report chatbot
+
+- **Assistant or tool:** OpenAI Codex development agent; Docker Desktop Model Runner with local `ai/qwen3` for manual verification.
+- **Objective:** Add a private, no-per-token-cost chatbot that explains completed reports without rerunning agents or weakening grounding controls.
+- **AI contribution:** Designed and implemented the local provider, bounded chat service, structured answer and citation contracts, deterministic citation resolver, Streamlit chat interface, fake-client tests, manual smoke test, Docker setup, configuration, safety rules, and documentation.
+- **Decisions influenced:** Keep chat read-only; use typed reports rather than raw CSV rows; require at least one resolvable citation; perform one explicit local call with no retries; bind Model Runner to loopback only; keep local chat separate from the three paid pipeline agents.
+- **Files affected:** `app/chat/`, runtime settings, `.env.example`, Streamlit UI, tests, smoke-test script, README, architecture, local-chat documentation, repository rules, and project logs.
+- **Verification:** Twenty-two automated tests during implementation; Docker endpoint and model installation checks; three manually initiated local attempts (one finite timeout, one schema rejection, one successful grounded answer). The failures did not trigger automatic retries.
+- **Product OpenAI API usage:** None. The successful smoke test and two failed attempts used only the locally installed Qwen model.
+- **Human follow-up:** Monitor local latency and memory use; keep port 12434 private and never add public port forwarding.

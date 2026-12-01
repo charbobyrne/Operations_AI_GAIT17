@@ -21,6 +21,9 @@ These rules apply to every developer and coding agent working in this repository
 - Do not raise a cost-safety limit without explicit team review and a development-log entry explaining why.
 - Unit and GUI tests must use offline mode, mocks, or fake clients. Tests must never spend API credits.
 - A live API smoke test must be manually initiated by a developer and must remain a single bounded pipeline run.
+- Local report chat must remain read-only and make exactly one bounded local-model call per explicit
+  user question. Keep retries disabled; never add automatic agent reruns, recursive chat, background
+  polling, or batch fan-out. Automated tests must use a fake local client.
 - AI log entries must distinguish development-assistant usage from product OpenAI API calls. If no product API credits were used, state that explicitly.
 
 ## Repository hygiene

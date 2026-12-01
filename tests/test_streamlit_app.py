@@ -36,5 +36,6 @@ def test_guided_offline_flow() -> None:
         "Distribution fit",
         "Data quality",
         "Agent review",
+        "Ask report",
         "Technical details",
     ]

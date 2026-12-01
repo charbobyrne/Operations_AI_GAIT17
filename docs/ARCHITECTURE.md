@@ -7,6 +7,7 @@
 - `app/ai`: provider adapters, prompts, and structured AI stages.
 - `app/orchestration`: coordinates data, analysis, and AI stages.
 - `app/api`: stable HTTP entry points for future clients.
+- `app/chat`: bounded local-model chat and deterministic citation validation over completed reports.
 - `ui`: presentation and user interaction. Business logic does not belong here.
 
 ## Agent ownership
@@ -27,6 +28,14 @@ Ownership means coordination responsibility, not exclusive access. All developer
 4. The final output must identify missing operational inputs and unsupported claims.
 5. Model name, prompt version, latency, tokens, and estimated cost will be recorded for evaluations.
 6. API keys remain in each developer's untracked `.env` file.
+7. Local chat is read-only, uses one explicit call per question, and cannot rerun pipeline agents.
+
+## Local report chat
+
+The optional `app/chat` provider connects to Docker Model Runner through its loopback-only
+OpenAI-compatible endpoint. The chat context contains typed reports and evidence, not raw CSV rows.
+Responses must validate as `ChatAnswer`, and every citation path is resolved deterministically
+before display. See [LOCAL_REPORT_CHAT.md](LOCAL_REPORT_CHAT.md) for setup and safety controls.
 
 ## Final output contract
 

@@ -14,6 +14,14 @@ class Settings(BaseSettings):
     openai_max_calls_per_run: int = Field(default=3, ge=1, le=3)
     openai_max_output_tokens: int = Field(default=500, ge=100, le=1000)
     openai_max_input_characters: int = Field(default=20_000, ge=1_000, le=50_000)
+    local_ai_enabled: bool = False
+    local_ai_base_url: str = "http://localhost:12434/engines/v1"
+    local_ai_model: str = "ai/qwen3"
+    local_ai_timeout_seconds: float = Field(default=120, gt=0, le=120)
+    local_ai_max_output_tokens: int = Field(default=600, ge=100, le=1_000)
+    local_ai_max_input_characters: int = Field(default=20_000, ge=2_000, le=40_000)
+    local_ai_max_history_messages: int = Field(default=10, ge=0, le=20)
+    local_ai_max_question_characters: int = Field(default=1_000, ge=100, le=2_000)
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 

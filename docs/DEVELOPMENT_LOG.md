@@ -146,3 +146,27 @@ Add one entry for every meaningful repository change. Keep entries concise and n
 - Add reusable evaluation fixtures for ready, limited, needs-information, and blocked cases.
 - Resolve evidence field paths against the actual serialized source objects.
 - Quarantine AI-generated conclusions and recommendations when final grounding is blocked.
+
+## 2026-12-01 - Local grounded report chatbot
+
+### Added
+
+- Added a read-only **Ask report** interface backed by Docker Model Runner's loopback-only OpenAI-compatible endpoint.
+- Added bounded local-chat configuration for timeout, context, question, history, output tokens, model, and endpoint.
+- Added structured `ChatAnswer` responses with required citations and deterministic citation-path resolution against evidence and all three versioned reports.
+- Added a one-call chat service with SDK retries disabled and no ability to rerun agents or access raw CSV rows.
+- Added fake-client safety tests, a manual one-call smoke-test script, setup documentation, `.env.example` settings, and repository rules.
+- Enabled Docker Model Runner locally on `127.0.0.1:12434`, installed `ai/qwen3`, and enabled the chatbot in the untracked local `.env`.
+
+### Validation
+
+- Local endpoint verified as listening only on `127.0.0.1`.
+- Final manual smoke test returned a schema-valid answer with three resolvable citations.
+- Earlier manual attempts failed closed on a finite timeout and an invalid response schema; neither was automatically retried.
+- Automated tests use a fake local client and make no model or paid API calls.
+
+### Next work
+
+- Monitor local latency and memory use with the active CUDA-backed llama.cpp runner.
+- Add evaluation fixtures for refusal behavior, blocked reports, invalid citations, and prompt-injection attempts.
+- Add authenticated private-network access only if the application later needs to run from a different machine.
