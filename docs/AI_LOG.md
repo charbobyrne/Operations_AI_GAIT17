@@ -1,0 +1,56 @@
+# Operations AI assisted development log
+
+This log records material AI assistance used to develop the repository. It complements `DEVELOPMENT_LOG.md`:
+
+- `DEVELOPMENT_LOG.md` records what changed in the project.
+- `AI_LOG.md` records how AI assisted, which decisions it influenced, how the work was checked, and whether the product's OpenAI API was called.
+
+Do not include API keys, secrets, sensitive data, verbatim private prompts, or hidden reasoning. Summarize the useful context and outcome instead. Development-assistant usage is not the same as running the project's paid OpenAI pipeline.
+
+## Entry template
+
+```text
+## YYYY-MM-DD - Short task title
+
+- Assistant or tool:
+- Objective:
+- AI contribution:
+- Decisions influenced:
+- Files affected:
+- Verification:
+- Product OpenAI API usage:
+- Human follow-up:
+```
+
+## 2026-11-17 - Repository skeleton and test environment
+
+- **Assistant or tool:** OpenAI Codex development agent; web research for public sample data and official OpenAI structured-output guidance.
+- **Objective:** Establish a scalable Python foundation, guided Streamlit test interface, sample dataset, and bounded three-stage AI pipeline.
+- **AI contribution:** Reviewed project sources; proposed the modular architecture; implemented data, analysis, AI, orchestration, API, UI, test, documentation, and sample-data components; generated and verified interface screenshots.
+- **Decisions influenced:** Separate deterministic calculations from AI interpretation; use typed evidence and structured outputs; retain analyst, interpreter, and critic stages; provide offline testing; cap API calls and disable automatic retries.
+- **Files affected:** Initial `app/`, `ui/`, `tests/`, `scripts/`, `sample_data/`, README, architecture, handoff, screenshots, and repository rules.
+- **Verification:** Unit tests, Ruff, compilation, Streamlit interaction testing, checksum verification, and an offline end-to-end run.
+- **Product OpenAI API usage:** None during automated development or validation. The project client was implemented, but tests and demonstrations used offline or fake clients.
+- **Human follow-up:** Each developer must supply a private local API key and manually initiate any live smoke test.
+
+## 2026-11-24 - Team execution and agent ownership plan
+
+- **Assistant or tool:** OpenAI Codex development agent; local PDF and text review of the proposal, project requirements, lecture material, checkpoint guidance, and TA feedback.
+- **Objective:** Create a practical plan for three developers who each manage an agent while contributing across the full pipeline.
+- **AI contribution:** Compared the current implementation with project requirements and drafted agent responsibilities, shared contracts, visualization recommendations, evaluation criteria, review rotation, sprint schedule, and definition of done.
+- **Decisions influenced:** Charles owns the Output and Grounding Agent; deterministic distribution fitting and graphs precede prompt changes; model comparisons use a repeatable quality, latency, token, and cost rubric; optional simulation work remains deferred until the core passes.
+- **Files affected:** `docs/TEAM_EXECUTION_PLAN.md`, `docs/ARCHITECTURE.md`, `docs/DEVELOPMENT_LOG.md`, and README links.
+- **Verification:** Nine tests, Ruff, Git diff checks, and validation of documentation link targets.
+- **Product OpenAI API usage:** None. Source review and repository authoring did not run the product pipeline.
+- **Human follow-up:** Assign the remaining named owners and approve the shared Pydantic contracts before parallel implementation.
+
+## 2026-11-30 - Logging consolidation
+
+- **Assistant or tool:** OpenAI Codex development agent.
+- **Objective:** Clarify the empty `Documentation/AI_Logs` folder and establish a tracked AI-assistance log alongside the development log.
+- **AI contribution:** Inspected both documentation trees and Git tracking; identified that the empty folder was an untracked legacy placeholder; defined separate purposes and mandatory fields for the development and AI logs.
+- **Decisions influenced:** Store both active logs under the tracked `docs/` directory; require future agents to update both logs when AI materially assists work; explicitly distinguish development assistance from paid product API calls.
+- **Files affected:** `AGENTS.md`, `docs/AI_LOG.md`, and `docs/DEVELOPMENT_LOG.md`.
+- **Verification:** Confirmed the redundant directory contained only one empty subdirectory; documentation review and repository checks.
+- **Product OpenAI API usage:** None.
+- **Human follow-up:** Future entries should be added during the same change that used AI assistance.

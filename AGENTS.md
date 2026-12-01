@@ -4,12 +4,13 @@ These rules apply to every developer and coding agent working in this repository
 
 ## Required workflow
 
-1. Read `docs/ARCHITECTURE.md` and the latest entries in `docs/DEVELOPMENT_LOG.md` before changing code.
+1. Read `docs/ARCHITECTURE.md` and the latest entries in `docs/DEVELOPMENT_LOG.md` and `docs/AI_LOG.md` before changing code.
 2. Keep deterministic calculations in `app/analysis`; do not ask an LLM to calculate statistics.
 3. Keep provider calls inside `app/ai`; UI code must call the orchestration layer.
 4. Add or update tests for every behavior change.
 5. Run `python -m pytest` and `python -m ruff check .` before committing.
 6. Add a concise entry to `docs/DEVELOPMENT_LOG.md` for every meaningful code, architecture, dependency, data, or documentation change. Include the date, summary, tests run, and next work. Never record secrets.
+7. Add an entry to `docs/AI_LOG.md` whenever AI materially assists planning, implementation, debugging, review, research, testing, or documentation. Record the assistant or tool, objective, decisions influenced, files affected, verification, and whether the product's OpenAI API was called. Summarize prompts; never record secrets, sensitive data, hidden reasoning, or API keys.
 
 ## API key and cost safety
 
@@ -20,6 +21,7 @@ These rules apply to every developer and coding agent working in this repository
 - Do not raise a cost-safety limit without explicit team review and a development-log entry explaining why.
 - Unit and GUI tests must use offline mode, mocks, or fake clients. Tests must never spend API credits.
 - A live API smoke test must be manually initiated by a developer and must remain a single bounded pipeline run.
+- AI log entries must distinguish development-assistant usage from product OpenAI API calls. If no product API credits were used, state that explicitly.
 
 ## Repository hygiene
 

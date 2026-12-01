@@ -53,3 +53,27 @@ Add one entry for every meaningful repository change. Keep entries concise and n
 - Team reviews and assigns names to each agent-owner role.
 - Agree on stage-specific Pydantic schemas before beginning parallel implementation.
 - Start Sprint 1 with deterministic distribution fitting, chart data, and offline final-report output.
+
+## 2026-11-30 - AI assistance log and documentation consolidation
+
+### Added
+
+- Added `docs/AI_LOG.md` to record material AI-assisted development, decisions influenced, affected files, verification, human follow-up, and product API usage.
+- Backfilled concise entries for the repository skeleton, team execution plan, and logging consolidation without inventing unavailable token or cost data.
+- Updated `AGENTS.md` so future agents must read and maintain both the development and AI logs.
+- Clarified that development-assistant usage and paid product OpenAI API calls must be recorded separately.
+
+### Removed
+
+- Removed the redundant untracked `Documentation/AI_Logs` placeholder after verifying that it contained no files.
+
+### Validation
+
+- Verified the redundant directory resolved inside the repository and contained only one empty subdirectory.
+- `python -m pytest`
+- `python -m ruff check .`
+
+### Next work
+
+- Add an AI log entry in the same change whenever an assistant materially contributes to project work.
+- Record live product API usage only when a developer manually initiates a bounded run.
