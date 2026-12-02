@@ -1,0 +1,66 @@
+.block-container {max-width: 1920px; padding: 2rem 250px 3rem 3rem;}
+.st-key-top_navigation {border-bottom: 1px solid #71809633; padding-bottom: .6rem;}
+[class*="st-key-preview_"] {
+    position: relative; background: linear-gradient(145deg, #12384b26, #6355c412);
+    border-radius: 20px !important; padding: 18px !important;
+    transition: border-color .18s, box-shadow .18s;
+}
+[class*="st-key-preview_"]:hover, [class*="st-key-preview_"]:focus-within {
+    border-color: #38bdf8 !important; box-shadow: 0 8px 30px #0002;
+}
+.preview-copy {padding: .2rem .3rem;}
+.preview-metric {font-size: 1.8rem; font-weight: 750; margin: .5rem 0; line-height: 1.2;}
+.preview-copy p {font-size: .95rem; opacity: .85;}
+.preview-more, .preview-action {display: none;}
+/* Hide the entire composited layer, not just inherited visibility: child widgets
+   can set visibility:visible themselves. No blur or content may paint while waiting.
+   Leaving the card removes the animation, cancelling its delay immediately. */
+@keyframes category-hover-reveal {
+    from {visibility: hidden; opacity: 0; backdrop-filter: none;}
+    to {visibility: visible; opacity: 1; backdrop-filter: blur(8px);}
+}
+[class*="st-key-peek_"] {min-height: 160px; pointer-events: none;}
+[class*="st-key-peek_"] [data-testid="stElementToolbar"] {display: none;}
+[class*="st-key-preview_"] [class*="st-key-open_"] {
+    position: absolute; inset: 0; z-index: 6; height: 100%;
+}
+[class*="st-key-open_"] [data-testid="stButton"] {height: 100%;}
+[class*="st-key-open_"] button {height: 100%; width: 100%; opacity: 0; cursor: pointer;}
+[class*="st-key-detail_"] {
+    position: fixed !important; top: 64px; left: 3vw; width: 94vw !important;
+    height: calc(100dvh - 88px); max-height: calc(100dvh - 88px);
+    margin: 0 !important; padding: 24px 32px !important; border-radius: 20px;
+    z-index: 110; background: #101519ed; backdrop-filter: blur(8px); color: #f1f5f9;
+    border: 1px solid #64748b !important; box-shadow: 0 24px 80px #0008;
+    pointer-events: none; overflow: hidden; overscroll-behavior: contain;
+}
+[class*="st-key-section_header_"] {
+    position: sticky; top: -24px; background: #101519; z-index: 10;
+    padding: 12px 0; border-bottom: 1px solid #64748b55;
+}
+.st-key-chat_dock {
+    position: fixed; top: 110px; right: 20px; width: 205px; z-index: 100;
+    padding: 16px; border-radius: 20px; border: 1px solid #38bdf855;
+    background: #171c26; color: #f1f5f9; box-shadow: 0 12px 48px #0004;
+    max-height: calc(100dvh - 140px); overflow-y: auto;
+    transition: width .22s ease;
+}
+.st-key-chat_dock:hover, .st-key-chat_dock:focus-within,
+.st-key-chat_dock:has(.chat-pinned) {width: min(410px, calc(100vw - 32px));}
+.st-key-chat_body {display: none;}
+.st-key-chat_dock:hover .st-key-chat_body,
+.st-key-chat_dock:focus-within .st-key-chat_body,
+.st-key-chat_dock:has(.chat-pinned) .st-key-chat_body {display: block;}
+.chat-topic {font-size: .85rem; opacity: .75; overflow-wrap: anywhere;}
+.st-key-chat_dock [data-testid="stChatMessage"] {padding: .65rem;}
+@media (max-width: 900px) {
+    .block-container {padding-left: 1rem; padding-right: 1rem; padding-bottom: 180px;}
+    [class*="st-key-detail_"] {padding: 16px !important;}
+    .st-key-chat_dock {top: auto; bottom: 14px; right: 14px; max-height: 70dvh;}
+}
+
+@media (prefers-reduced-motion: reduce) {
+    [class*="st-key-preview_"], [class*="st-key-peek_"],
+    .preview-more, .st-key-chat_dock {transition: none;}
+    [class*="st-key-preview_"]:hover, [class*="st-key-preview_"]:focus-within {transform: none;}
+}

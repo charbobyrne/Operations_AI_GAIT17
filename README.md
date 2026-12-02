@@ -43,21 +43,19 @@ The first time Streamlit starts, it may ask for an email address. Leave it blank
 
 ## Use the analysis workspace
 
-1. **Open the workspace.** Overview, Simulations, and Reports are intentionally disabled. Click **Analysis workspace**.
-
-   ![Only the analysis workspace is enabled](docs/screenshots/01-test-locked.png)
+1. **Open the workspace.** Click **Open workspace**, or use **☰ Menu** at the top.
 
 2. **Start the workspace.** Confirm that the sample dataset and model show **Ready**, then click **Start workspace**. A missing API key does not block Offline mode, and this step does not spend API credits.
 
-   ![Environment readiness screen](docs/screenshots/02-environment-ready.png)
-
 3. **Run an analysis.** Use the included call-center sample or upload your own CSV. Select a numeric duration column, choose **Offline** or **OpenAI**, and click **Run analysis**. Offline mode is the safe default. OpenAI mode makes exactly three bounded API calls.
 
-4. **Review the result.** Start with **Executive view** for the conclusion, missing operational inputs, and record quality. Use **Distribution fit** for the histogram, fitted density curves, cumulative comparison, box plot, and candidate ranking. **Data quality**, **Agent review**, and **Technical details** provide progressively deeper evidence. You can also download the JSON report.
+4. **Explore the cards.** Charts and key findings are always visible on the cards. Hover over a card for **1 second** to preview the full category in a translucent overlay over your current screen. Moving away immediately dismisses the preview or cancels the wait; each new hover starts a fresh one-second wait. Keyboard focus previews immediately. Click or press Enter to open the same category immediately as an opaque, scrollable view with interactive charts. **Close category** returns to the cards. Open **Analysis setup** to choose data for a new run.
 
-   ![Completed offline test result](docs/screenshots/03-test-results.png)
+   ![Report overview with interactive category cards](docs/screenshots/05-report-cards.png)
 
-   ![Distribution-fit visualizations and candidate ranking](docs/screenshots/04-distribution-visualizations.png)
+   ![Translucent distribution preview over the current screen](docs/screenshots/07-distribution-hover.png)
+
+   ![Opened category with full-size graphs and a close button](docs/screenshots/08-distribution-open.png)
 
 ## Check your work
 
@@ -68,7 +66,9 @@ python -m ruff check .
 
 ## Optional local report chatbot
 
-The **Ask report** tab can use Docker Model Runner on the same PC to explain a completed report without OpenAI API charges. The chatbot is read-only, performs one bounded local call per question, and requires valid citations to report fields.
+The **Report assistant** dock on the right uses Docker Model Runner on the same PC. Hover or focus it to expand; move away to collapse it. **Keep open** pins it while you work and also works on touch screens. The compact dock shows your latest question as a topic reminder. It performs one bounded local call only when you submit a question.
+
+![Expanded report assistant dock](docs/screenshots/06-chat-dock.png)
 
 For the one-time Docker setup and `.env` settings, see [docs/LOCAL_REPORT_CHAT.md](docs/LOCAL_REPORT_CHAT.md).
 

@@ -49,7 +49,7 @@ LOCAL_AI_MAX_HISTORY_MESSAGES=10
 LOCAL_AI_MAX_QUESTION_CHARACTERS=1000
 ```
 
-Restart Streamlit after changing `.env`. Run an analysis and open **Ask report**. Use **Check local model connection** before submitting the first question.
+Restart Streamlit after changing `.env`. Run an analysis and hover over the **Report assistant** dock on the right, or use **Keep open** to pin it. Keyboard focus also expands the dock. Use **Check local model connection** before submitting the first question. Moving away collapses the dock to a short reminder of your latest question; this reminder uses no model call.
 
 ## Manual smoke test
 

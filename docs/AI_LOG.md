@@ -1,5 +1,111 @@
 # Operations AI assisted development log
 
+## 2026-12-02 - One-second hover delay
+
+- Assistant: Codex. Objective: apply the requested delay and keep the same localhost address.
+- Updated workspace presentation, README, browser timing check, and both logs.
+- Verification: offline tests, Ruff, and browser check. Product OpenAI API usage: none.
+
+## 2026-12-02 - Set hover delay to 0.15 seconds
+
+- Assistant: Codex. Objective: apply the user's requested timing adjustment.
+- Updated workspace CSS generation/caption, README, browser checks, and both logs.
+- Verification: 23 offline tests, Ruff, and browser animation/pixel checks; pending-state
+  checks freeze the animation within its delay to avoid timing races from browser automation.
+- Product OpenAI API usage: none. Local inference usage: none.
+
+## 2026-12-02 - Set hover delay to 0.35 seconds
+
+- Assistant: Codex. Objective: apply the user's requested timing adjustment.
+- Updated workspace CSS generation/caption, README, browser timing checks, and both logs.
+- Verification: 23 offline tests, Ruff, and browser timing/pixel checks.
+- Product OpenAI API usage: none. Local inference usage: none.
+
+## 2026-12-02 - Set hover delay to 0.65 seconds
+
+- Assistant: Codex. Objective: apply the user's requested timing adjustment.
+- Updated workspace CSS generation/caption, README, browser checks, and both logs.
+- Verification: 23 offline tests, Ruff, and browser timing/pixel checks.
+- Product OpenAI API usage: none. Local inference usage: none.
+
+## 2026-12-02 - Adjust hover dwell to 0.85 seconds
+
+- Assistant: Codex. Objective: apply the user's requested shorter hover delay.
+- Changed the CSS animation delay, UI/README text, and browser timing assertions while
+  preserving cancellation and the partial-overlay fix. Updated both logs.
+- Verification: 23 offline tests, Ruff, and browser timing/pixel checks.
+- Product OpenAI API usage: none. Local inference usage: none.
+
+## 2026-12-01 - Partial hover overlay regression
+
+- Assistant: Codex.
+- Objective: fix the premature partial layer shown in the user's screenshot.
+- Decision: hide the whole overlay with opacity and disable backdrop blur during the delay,
+  rather than relying solely on inherited visibility. Test rendered pixels as well as DOM state.
+- Files: `ui/workspace.css`, `scripts/check_workspace_browser.py`, and both logs.
+- Verification: 23 offline tests, Ruff, browser timing checks, and a pending-overlay screenshot
+  comparison with deliberately visible descendants to cover the original test's blind spot.
+- Product OpenAI API usage: none. Local inference usage: none.
+
+## 2026-12-01 - Delayed card hover previews
+
+- Assistant: Codex.
+- Objective: wait two seconds on pointer entry and dismiss immediately on pointer exit.
+- Decision: a CSS visibility animation delays only hover previews; removing hover cancels it.
+  Clicked categories bypass the animation, with no server timers or model calls.
+- Files: workspace helper/CSS, browser check, README, and both logs.
+- Verification: 23 offline tests, Ruff, and browser timing/cancellation checks.
+- Product OpenAI API usage: none. Local inference usage: none.
+
+## 2026-12-01 - Viewport category previews and full-size graphs
+
+- Assistant: Codex.
+- Objective: preserve readable conclusions on cards and show the actual full category over the
+  current screen on hover, becoming opaque and interactive on click.
+- Decisions: reuse the same category DOM for previews and opened views; use CSS for hover without
+  server/model calls; use a translucent background with blur to keep graphs legible; explicitly
+  anchor histogram bars to zero. Preserve the original distribution section's chart arrangement.
+- Files: `ui/streamlit_app.py`, `ui/workspace.py`, `ui/workspace.css`, GUI tests, browser check,
+  README, screenshots, and development log.
+- Verification: 23 offline tests, Ruff, Selenium hover/click/scroll/mobile checks, screenshot review.
+- Product OpenAI API usage: none. Local inference usage: none.
+- Next: user visual review on the isolated GUI branch.
+
+## 2026-12-01 - Permanent card content and full-page previews
+
+- Assistant: Codex.
+- Objective: show high-quality charts at all times and use the actual detail section as the hover preview.
+- Contribution: reused the Altair chart renderer, replaced expanding thumbnails with persistent
+  content, implemented browser-only hover section switching and session-state pinning, updated
+  tests and documentation, removed the temporary SVG thumbnail helper.
+- Verification: offline automated and browser checks, screenshot inspection, Ruff.
+- Product OpenAI API usage: none. Local inference usage: none.
+- Human follow-up: review full-section pinning with the team.
+
+## 2026-12-01 - Actual content in category previews
+
+- Assistant: Codex.
+- Objective: show partial graphs and report sections on hover rather than explanatory text alone.
+- Contribution: added static SVG chart thumbnails and actual report excerpts to each category, clipped
+  preview styling, browser assertions, and a screenshot for the guide.
+- Decisions: render from existing pipeline data; pointer and keyboard reveal content with no
+  server/model request; clicking opens the complete section.
+- Verification: automated tests, Ruff, and browser checks of all five hover previews.
+- Product OpenAI API usage: none. Local inference usage: none.
+- Human follow-up: review graph scale and hover readability.
+
+## 2026-12-01 - Workspace interaction redesign
+
+- Assistant: Codex.
+- Objective: replace inactive sidebar and result tabs with preview cards and a compact chat dock.
+- Contribution: implemented top navigation, CSS hover/focus cards, detail navigation, right-side
+  chat expansion/pinning, deterministic topic text, responsive styles, tests, and guide updates.
+- Decisions: retain native keyboard-operable buttons; hover never makes provider calls;
+  recent-question excerpts provide a topic reminder rather than an AI-generated summary.
+- Verification: offline Streamlit interaction tests and Selenium browser checks with screenshots.
+- Product OpenAI API usage: none. Local inference usage: none.
+- Human follow-up: review tablet/touch behavior and category previews with the team.
+
 This log records material AI assistance used to develop the repository. It complements `DEVELOPMENT_LOG.md`:
 
 - `DEVELOPMENT_LOG.md` records what changed in the project.

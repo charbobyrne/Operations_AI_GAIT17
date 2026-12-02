@@ -19,6 +19,14 @@ from app.chat.service import ReportChatService
 from app.core.config import get_settings
 from app.data.csv_loader import CSVValidationError, candidate_numeric_columns, load_csv
 from app.orchestration.pipeline import run_pipeline
+from ui.workspace import (
+    conversation_topic,
+    load_workspace_styles,
+    preview_card,
+    section_header,
+    select_section,
+    show_section_styles,
+)
 
 SAMPLE_DATA = ROOT / "sample_data" / "call_center_calls.csv"
 CHART_COLORS = ["#38bdf8", "#a78bfa", "#34d399", "#fb7185", "#fbbf24"]
@@ -63,7 +71,7 @@ def render_data_quality_chart(evidence) -> None:
     )
 
 
-def render_distribution_chart(result) -> None:
+def render_distribution_chart(result, compact: bool = False) -> None:
     histogram = pd.DataFrame(item.model_dump() for item in result.visualizations.histogram)
     curves = pd.DataFrame(item.model_dump() for item in result.visualizations.distribution_curves)
     bars = (
@@ -73,6 +81,7 @@ def render_distribution_chart(result) -> None:
             x=alt.X("start:Q", title=f"Duration ({result.evidence.unit})"),
             x2="end:Q",
             y=alt.Y("density:Q", title="Probability density"),
+            y2=alt.datum(0),
             tooltip=[
                 alt.Tooltip("start:Q", title="From", format=".2f"),
                 alt.Tooltip("end:Q", title="To", format=".2f"),
@@ -82,7 +91,7 @@ def render_distribution_chart(result) -> None:
     )
     if curves.empty:
         st.altair_chart(
-            bars.properties(height=380),
+            bars.properties(height=300 if compact else 380),
             width="stretch",
             alt="Histogram of validated process durations; no candidate fit was available.",
         )
@@ -96,6 +105,7 @@ def render_distribution_chart(result) -> None:
             color=alt.Color(
                 "label:N",
                 title="Candidate fit",
+                legend=alt.Legend(orient="bottom") if compact else alt.Undefined,
                 scale=alt.Scale(range=CHART_COLORS),
             ),
             tooltip=[
@@ -106,7 +116,7 @@ def render_distribution_chart(result) -> None:
         )
     )
     st.altair_chart(
-        (bars + lines).properties(height=380),
+        (bars + lines).properties(height=300 if compact else 380),
         width="stretch",
         alt="Histogram of validated durations with deterministic candidate distribution overlays.",
     )
@@ -279,23 +289,24 @@ for key, default in {
     "environment_running": False,
     "pipeline_result": None,
     "chat_transcript": [],
+    "active_section": None,
+    "chat_pinned": False,
 }.items():
     if key not in st.session_state:
         st.session_state[key] = default
 
 settings = get_settings()
 
-with st.sidebar:
-    st.markdown("## Operations AI")
-    st.caption("Evidence-first process analytics")
-    st.divider()
-    st.button("Overview", disabled=True, width="stretch")
-    st.button("Simulations", disabled=True, width="stretch")
-    st.button("Reports", disabled=True, width="stretch")
-    if st.button("Analysis workspace", type="primary", width="stretch"):
-        st.session_state.test_open = True
-    st.divider()
-    st.caption("Prototype · bounded to three model calls per live run")
+load_workspace_styles()
+with st.container(key="top_navigation"):
+    brand, menu = st.columns([5, 1])
+    brand.markdown("### Operations AI")
+    with menu, st.popover("☰ Menu", width="stretch"):
+        if st.button("Analysis workspace", width="stretch"):
+            st.session_state.test_open = True
+        st.button("Report overview", on_click=select_section, args=(None,),
+                  disabled=st.session_state.pipeline_result is None, width="stretch")
+        st.caption("Process analytics · Evidence first")
 
 st.markdown(
     """
@@ -324,94 +335,99 @@ if not st.session_state.test_open:
         st.write("**Environment:** Not started")
         st.write("**Available module:** Analysis workspace")
         st.write("**Live-call ceiling:** 3")
-    st.stop()
-
-st.markdown("### 1 · Prepare the environment")
-ready_items = {
-    "Sample dataset": SAMPLE_DATA.exists(),
-    "Primary model": bool(settings.openai_model_primary),
-    "OpenAI key": bool(settings.openai_api_key),
-}
-status_columns = st.columns(len(ready_items))
-for status_column, (label, ready) in zip(status_columns, ready_items.items(), strict=True):
-    status_column.metric(label, "Ready" if ready else "Optional" if label == "OpenAI key" else "Missing")
-
-required_ready = ready_items["Sample dataset"] and ready_items["Primary model"]
-if not st.session_state.environment_running:
-    if not required_ready:
-        st.error("The sample dataset or primary-model configuration is missing.")
-        st.button("Start workspace", disabled=True, width="stretch")
-        st.stop()
-    st.info(
-        "Starting prepares the local pipeline. It does not spend API credits. "
-        "Without a configured key, the workspace remains available in Offline mode."
-    )
-    if st.button("Start workspace", type="primary", width="stretch"):
-        st.session_state.environment_running = True
+    if st.button("Open workspace", type="primary"):
+        st.session_state.test_open = True
         st.rerun()
     st.stop()
 
-st.success("Workspace ready. No API call has been made.")
+with st.expander("Analysis setup", expanded=st.session_state.pipeline_result is None):
+    st.markdown("### 1 · Prepare the environment")
+    ready_items = {
+        "Sample dataset": SAMPLE_DATA.exists(),
+        "Primary model": bool(settings.openai_model_primary),
+        "OpenAI key": bool(settings.openai_api_key),
+    }
+    status_columns = st.columns(len(ready_items))
+    for status_column, (label, ready) in zip(status_columns, ready_items.items(), strict=True):
+        status_column.metric(label, "Ready" if ready else "Optional" if label == "OpenAI key" else "Missing")
 
-st.markdown("### 2 · Choose the data and run mode")
-source = st.radio(
-    "Data source",
-    ["Included call-center sample", "Upload my own CSV"],
-    horizontal=True,
-    label_visibility="collapsed",
-)
-
-try:
-    if source == "Included call-center sample":
-        data = load_csv(SAMPLE_DATA.read_bytes())
-        data_label = SAMPLE_DATA.name
-    else:
-        uploaded_file = st.file_uploader("Choose a CSV file", type=["csv"])
-        if uploaded_file is None:
-            st.info("Choose a CSV to continue.")
+    required_ready = ready_items["Sample dataset"] and ready_items["Primary model"]
+    if not st.session_state.environment_running:
+        if not required_ready:
+            st.error("The sample dataset or primary-model configuration is missing.")
+            st.button("Start workspace", disabled=True, width="stretch")
             st.stop()
-        data = load_csv(uploaded_file.getvalue())
-        data_label = uploaded_file.name
-except CSVValidationError as exc:
-    st.error(str(exc))
-    st.stop()
+        st.info(
+            "Starting prepares the local pipeline. It does not spend API credits. "
+            "Without a configured key, the workspace remains available in Offline mode."
+        )
+        if st.button("Start workspace", type="primary", width="stretch"):
+            st.session_state.environment_running = True
+            st.rerun()
+        st.stop()
 
-candidates = candidate_numeric_columns(data)
-if not candidates:
-    st.error("No column contains numeric values that can be analyzed.")
-    st.stop()
+    st.caption("Workspace ready. Choose a dataset to begin a new analysis.")
 
-default_column = candidates.index("handle_seconds") if "handle_seconds" in candidates else 0
-control_left, control_middle, control_right = st.columns([2, 1, 1])
-column = control_left.selectbox("Duration column", candidates, index=default_column)
-unit = control_middle.selectbox("Unit", ["seconds", "minutes", "hours"])
-available_modes = ["Offline"] + (["OpenAI"] if settings.openai_api_key else [])
-mode = control_right.selectbox("Pipeline mode", available_modes)
-
-with st.expander(f"Preview · {data_label} · {len(data):,} rows", expanded=False):
-    st.dataframe(data.head(25), width="stretch", hide_index=True)
-
-if mode == "OpenAI":
-    st.caption(
-        "Live mode makes exactly three bounded calls: analyst, interpreter, and output grounding."
+    st.markdown("### 2 · Choose the data and run mode")
+    source = st.radio(
+        "Data source",
+        ["Included call-center sample", "Upload my own CSV"],
+        horizontal=True,
+        label_visibility="collapsed",
     )
-else:
-    st.caption("Offline mode runs the full deterministic pipeline without API credits.")
 
-if st.button("Run analysis", type="primary", width="stretch"):
-    st.session_state.pipeline_result = None
-    st.session_state.chat_transcript = []
     try:
-        with st.spinner("Validating data, fitting distributions, and preparing the report..."):
-            ai_client = OpenAIClient(settings) if mode == "OpenAI" else None
-            st.session_state.pipeline_result = run_pipeline(
-                data,
-                column,
-                unit,
-                ai_client=ai_client,
-            )
-    except (AnalysisError, OpenAIError, RuntimeError, ValueError) as exc:
-        st.error(f"Analysis failed: {exc}")
+        if source == "Included call-center sample":
+            data = load_csv(SAMPLE_DATA.read_bytes())
+            data_label = SAMPLE_DATA.name
+        else:
+            uploaded_file = st.file_uploader("Choose a CSV file", type=["csv"])
+            if uploaded_file is None:
+                st.info("Choose a CSV to continue.")
+                st.stop()
+            data = load_csv(uploaded_file.getvalue())
+            data_label = uploaded_file.name
+    except CSVValidationError as exc:
+        st.error(str(exc))
+        st.stop()
+
+    candidates = candidate_numeric_columns(data)
+    if not candidates:
+        st.error("No column contains numeric values that can be analyzed.")
+        st.stop()
+
+    default_column = candidates.index("handle_seconds") if "handle_seconds" in candidates else 0
+    control_left, control_middle, control_right = st.columns([2, 1, 1])
+    column = control_left.selectbox("Duration column", candidates, index=default_column)
+    unit = control_middle.selectbox("Unit", ["seconds", "minutes", "hours"])
+    available_modes = ["Offline"] + (["OpenAI"] if settings.openai_api_key else [])
+    mode = control_right.selectbox("Pipeline mode", available_modes)
+
+    with st.expander(f"Preview · {data_label} · {len(data):,} rows", expanded=False):
+        st.dataframe(data.head(25), width="stretch", hide_index=True)
+
+    if mode == "OpenAI":
+        st.caption(
+            "Live mode makes exactly three bounded calls: analyst, interpreter, and output grounding."
+        )
+    else:
+        st.caption("Offline mode runs the full deterministic pipeline without API credits.")
+
+    if st.button("Run analysis", type="primary", width="stretch"):
+        st.session_state.pipeline_result = None
+        st.session_state.chat_transcript = []
+        st.session_state.active_section = None
+        try:
+            with st.spinner("Validating data, fitting distributions, and preparing the report..."):
+                ai_client = OpenAIClient(settings) if mode == "OpenAI" else None
+                st.session_state.pipeline_result = run_pipeline(
+                    data,
+                    column,
+                    unit,
+                    ai_client=ai_client,
+                )
+        except (AnalysisError, OpenAIError, RuntimeError, ValueError) as exc:
+            st.error(f"Analysis failed: {exc}")
 
 result = st.session_state.pipeline_result
 if result is None:
@@ -436,18 +452,41 @@ third.metric("Excluded", f"{evidence.exclusions.total:,}")
 fourth.metric("Median", f"{evidence.statistics.median:.2f}")
 fifth.metric("Mean", f"{evidence.statistics.mean:.2f}")
 
-executive_tab, distribution_tab, quality_tab, agents_tab, chat_tab, technical_tab = st.tabs(
-    [
-        "Executive view",
-        "Distribution fit",
-        "Data quality",
-        "Agent review",
-        "Ask report",
-        "Technical details",
-    ]
-)
+section = st.session_state.active_section
+st.markdown("### Your report at a glance")
+st.caption("Hover for a full-size preview here. Click to open, scroll, and explore the category.")
+row_one = st.columns(2)
+row_two = st.columns(3)
+with row_one[0]:
+    preview_card("executive", "Executive view",
+                 "Review required" if blocked else "Needs more information"
+                 if report.missing_information else "Analysis complete",
+                 report.grounding.summary if blocked else report.executive_summary[:180],
+                 "Read the conclusion, required inputs, and recommended next actions.", result)
+with row_one[1]:
+    preview_card("distribution", "Distribution fit",
+                 evidence.distribution_fits[0].label if evidence.distribution_fits else "No ranked fit",
+                 f"{len(evidence.distribution_fits)} candidate distributions compared.",
+                 "Explore observed durations, density curves, cumulative fit, and rankings.", result,
+                 chart=lambda: render_distribution_chart(result, compact=True))
+with row_two[0]:
+    preview_card("quality", "Data quality", f"{evidence.row_count_valid:,} valid rows",
+                 f"{evidence.exclusions.total:,} excluded from {evidence.row_count_original:,} inputs.",
+                 f"Median {evidence.statistics.median:.2f} {evidence.unit}. "
+                 "Inspect exclusions, spread, and potential outliers.", result,
+                 chart=lambda: render_data_quality_chart(evidence))
+with row_two[1]:
+    preview_card("agents", "Agent review", "Review required" if blocked else "Reports available",
+                 "Analyst → Interpreter → Output and grounding",
+                 "Read each stage's findings and limitations.", result)
+with row_two[2]:
+    preview_card("technical", "Technical details", f"Schema {report.schema_version}",
+                 f"{sum(item.total_tokens for item in result.usage):,} product API tokens recorded.",
+                 "Inspect versioned contracts, source evidence, and API usage.", result)
+show_section_styles(section)
 
-with executive_tab:
+with st.container(key="detail_executive", border=True):
+    section_header("executive", "Executive view")
     left, right = st.columns([1.15, 1])
     with left, st.container(border=True):
         st.markdown("#### What the evidence supports")
@@ -477,7 +516,8 @@ with executive_tab:
     st.markdown("#### Record quality")
     render_data_quality_chart(evidence)
 
-with distribution_tab:
+with st.container(key="detail_distribution", border=True):
+    section_header("distribution", "Distribution fit")
     st.markdown("#### Observed shape and candidate density curves")
     st.markdown(
         '<div class="section-note">Curves are calculated by SciPy from validated durations. '
@@ -511,7 +551,8 @@ with distribution_tab:
                 },
             )
 
-with quality_tab:
+with st.container(key="detail_quality", border=True):
+    section_header("quality", "Data quality")
     st.markdown("#### Validation outcome")
     render_data_quality_chart(evidence)
     stat_left, stat_right = st.columns([1.25, 1])
@@ -540,7 +581,8 @@ with quality_tab:
             column_config={"Value": st.column_config.NumberColumn(format="%.3f")},
         )
 
-with agents_tab:
+with st.container(key="detail_agents", border=True):
+    section_header("agents", "Agent review")
     for stage in (result.analyst, result.interpreter, result.critic):
         with st.container(border=True):
             heading_left, heading_right = st.columns([4, 1])
@@ -550,81 +592,89 @@ with agents_tab:
             for warning in stage.warnings:
                 st.warning(warning)
 
-with chat_tab:
-    st.markdown("#### Ask about this completed report")
-    st.caption(
-        "The local chatbot can explain only the current validated report. It cannot rerun agents, "
-        "change results, or make unsupported operational claims."
-    )
-    if not settings.local_ai_enabled:
-        st.info(
-            "Local chat is disabled. Complete the Docker Model Runner setup in the README, then "
-            "set `LOCAL_AI_ENABLED=true` in `.env` and restart Streamlit."
+with st.container(key="chat_dock"):
+    st.markdown("**✦ Report assistant**")
+    topic = conversation_topic(st.session_state.chat_transcript)
+    st.markdown(f'<div class="chat-topic">{escape(topic)}</div>', unsafe_allow_html=True)
+    st.toggle("Keep open", key="chat_pinned")
+    if st.session_state.chat_pinned:
+        st.markdown('<span class="chat-pinned"></span>', unsafe_allow_html=True)
+    with st.container(key="chat_body"):
+        st.markdown("#### Ask about this completed report")
+        st.caption(
+            "The local chatbot can explain only the current validated report. It cannot rerun agents, "
+            "change results, or make unsupported operational claims."
         )
-    else:
-        local_client = DockerModelRunnerClient(
-            base_url=settings.local_ai_base_url,
-            model=settings.local_ai_model,
-            timeout_seconds=settings.local_ai_timeout_seconds,
-            max_output_tokens=settings.local_ai_max_output_tokens,
-        )
-        if st.button("Check local model connection"):
-            try:
-                with st.spinner("Checking Docker Model Runner..."):
-                    local_client.health_check()
-                st.success(f"Connected to local model `{settings.local_ai_model}`.")
-            except (OpenAIError, RuntimeError) as exc:
-                st.error(f"Local model is unavailable: {exc}")
+        if not settings.local_ai_enabled:
+            st.info(
+                "Local chat is disabled. Complete the Docker Model Runner setup in the README, then "
+                "set `LOCAL_AI_ENABLED=true` in `.env` and restart Streamlit."
+            )
+        else:
+            local_client = DockerModelRunnerClient(
+                base_url=settings.local_ai_base_url,
+                model=settings.local_ai_model,
+                timeout_seconds=settings.local_ai_timeout_seconds,
+                max_output_tokens=settings.local_ai_max_output_tokens,
+            )
+            if st.button("Check local model connection"):
+                try:
+                    with st.spinner("Checking Docker Model Runner..."):
+                        local_client.health_check()
+                    st.success(f"Connected to local model `{settings.local_ai_model}`.")
+                except (OpenAIError, RuntimeError) as exc:
+                    st.error(f"Local model is unavailable: {exc}")
 
-        for message in st.session_state.chat_transcript:
-            with st.chat_message(message["role"]):
-                st.write(message["content"])
-                for citation in message.get("citations", []):
-                    st.caption(
-                        f"Source: `{citation['source']}.{citation['field_path']}` — "
-                        f"{citation['explanation']}"
+            for message in st.session_state.chat_transcript:
+                with st.chat_message(message["role"]):
+                    st.write(message["content"])
+                    for citation in message.get("citations", []):
+                        st.caption(
+                            f"Source: `{citation['source']}.{citation['field_path']}` — "
+                            f"{citation['explanation']}"
+                        )
+                    for limitation in message.get("limitations", []):
+                        st.warning(limitation)
+
+            question = st.chat_input(
+                "Ask a question about this report",
+                max_chars=settings.local_ai_max_question_characters,
+            )
+            if question:
+                history = [
+                    ChatMessage(role=message["role"], content=message["content"])
+                    for message in st.session_state.chat_transcript
+                ]
+                st.session_state.chat_transcript.append({"role": "user", "content": question})
+                try:
+                    service = ReportChatService(
+                        local_client,
+                        max_input_characters=settings.local_ai_max_input_characters,
+                        max_history_messages=settings.local_ai_max_history_messages,
+                        max_question_characters=settings.local_ai_max_question_characters,
                     )
-                for limitation in message.get("limitations", []):
-                    st.warning(limitation)
+                    with st.spinner("Asking the local report assistant..."):
+                        answer = service.ask(result, question, history)
+                    st.session_state.chat_transcript.append(
+                        {
+                            "role": "assistant",
+                            "content": answer.answer,
+                            "citations": [item.model_dump() for item in answer.citations],
+                            "limitations": answer.limitations,
+                        }
+                    )
+                    st.rerun()
+                except (OpenAIError, RuntimeError, ValueError) as exc:
+                    st.session_state.chat_transcript.append(
+                        {
+                            "role": "assistant",
+                            "content": f"The local assistant could not answer safely: {exc}",
+                        }
+                    )
+                    st.rerun()
 
-        question = st.chat_input(
-            "Ask a question about this report",
-            max_chars=settings.local_ai_max_question_characters,
-        )
-        if question:
-            history = [
-                ChatMessage(role=message["role"], content=message["content"])
-                for message in st.session_state.chat_transcript
-            ]
-            st.session_state.chat_transcript.append({"role": "user", "content": question})
-            try:
-                service = ReportChatService(
-                    local_client,
-                    max_input_characters=settings.local_ai_max_input_characters,
-                    max_history_messages=settings.local_ai_max_history_messages,
-                    max_question_characters=settings.local_ai_max_question_characters,
-                )
-                with st.spinner("Asking the local report assistant..."):
-                    answer = service.ask(result, question, history)
-                st.session_state.chat_transcript.append(
-                    {
-                        "role": "assistant",
-                        "content": answer.answer,
-                        "citations": [item.model_dump() for item in answer.citations],
-                        "limitations": answer.limitations,
-                    }
-                )
-                st.rerun()
-            except (OpenAIError, RuntimeError, ValueError) as exc:
-                st.session_state.chat_transcript.append(
-                    {
-                        "role": "assistant",
-                        "content": f"The local assistant could not answer safely: {exc}",
-                    }
-                )
-                st.rerun()
-
-with technical_tab:
+with st.container(key="detail_technical", border=True):
+    section_header("technical", "Technical details")
     technical_left, technical_right = st.columns([1.4, 1])
     with technical_left:
         st.markdown("#### Final report contract")

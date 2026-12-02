@@ -12,12 +12,8 @@ def find_button(app: AppTest, label: str):
 def test_guided_offline_flow() -> None:
     app = AppTest.from_file(APP_PATH, default_timeout=10).run()
 
-    assert [(button.label, button.disabled) for button in app.button] == [
-        ("Overview", True),
-        ("Simulations", True),
-        ("Reports", True),
-        ("Analysis workspace", False),
-    ]
+    assert not app.sidebar.button
+    assert find_button(app, "Open workspace").disabled is False
 
     find_button(app, "Analysis workspace").click().run()
     assert find_button(app, "Start workspace").disabled is False
@@ -31,11 +27,27 @@ def test_guided_offline_flow() -> None:
 
     assert not app.exception
     assert [metric.value for metric in app.metric[-5:]] == ["800", "695", "105", "196.00", "217.39"]
-    assert [tab.label for tab in app.tabs] == [
-        "Executive view",
-        "Distribution fit",
-        "Data quality",
-        "Agent review",
-        "Ask report",
-        "Technical details",
+    assert not app.tabs
+    result = app.session_state.pipeline_result.model_dump_json()
+    for title in [
+        "Executive view", "Distribution fit", "Data quality", "Agent review", "Technical details"
+    ]:
+        find_button(app, f"Open {title}").click().run()
+        assert not app.exception
+        assert app.session_state.pipeline_result.model_dump_json() == result
+        assert app.session_state.active_section is not None
+        assert find_button(app, "Open Distribution fit").disabled is False
+        find_button(app, "Close category").click().run()
+    assert app.session_state.active_section is None
+    assert any(toggle.label == "Keep open" for toggle in app.toggle)
+    app.toggle[0].set_value(True).run()
+    assert app.session_state.chat_pinned is True
+    assert app.session_state.pipeline_result.model_dump_json() == result
+    app.session_state.chat_transcript = [
+        {"role": "user", "content": "What inputs are missing?"}
     ]
+    find_button(app, "Open Executive view").click().run()
+    assert len(app.session_state.chat_transcript) == 1
+    find_button(app, "Run analysis").click().run()
+    assert app.session_state.active_section is None
+    assert app.session_state.chat_transcript == []

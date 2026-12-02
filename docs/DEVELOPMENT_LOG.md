@@ -1,5 +1,114 @@
 # Operations AI development log
 
+## 2026-12-02 - Hover delay set to one second
+
+- Set category hover dwell to one second, retaining immediate dismissal and click opening.
+- Updated UI text, README, and timing check. Continued serving the app on localhost:8501.
+- Verification: offline test suite, Ruff, and browser timing check.
+- Next: user review. No product API or local inference calls.
+
+## 2026-12-02 - Hover delay tuned to 0.15 seconds
+
+- Reduced hover dwell to 0.15 seconds with immediate dismissal and click opening preserved.
+- Updated UI/README text and browser checks. Pending-state assertions seek within the animation
+  to avoid WebDriver latency racing the short delay; reveal is checked after resuming playback.
+- Verification: 23 offline tests, Ruff, and offline browser timing/pixel checks.
+- Next: user review. No product API or local inference calls.
+
+## 2026-12-02 - Hover delay tuned to 0.35 seconds
+
+- Reduced hover dwell to 0.35 seconds; retained immediate dismissal and the partial-overlay fix.
+- Updated UI/README text and browser timings, removing Selenium's default pointer-move delay
+  so it does not consume most of the shorter dwell before assertions run.
+- Verification: 23 offline tests, Ruff, and offline browser timing/pixel checks.
+- Next: user review. No product API or local inference calls.
+
+## 2026-12-02 - Hover delay tuned to 0.65 seconds
+
+- Reduced hover dwell from 0.85 to 0.65 seconds; immediate dismissal and click behavior remain.
+- Updated UI text, README, and browser regression timings.
+- Verification: 23 offline tests, Ruff, and offline browser timing/pixel checks.
+- Next: user review. No product API or local inference calls.
+
+## 2026-12-02 - Shorter hover delay
+
+- Changed category hover dwell from 2 seconds to 0.85 seconds; retained immediate exit,
+  cancellation, click opening, and complete hiding during the wait.
+- Updated card instructions, README, and browser timing/visual regression checks.
+- Verification: 23 offline tests, Ruff, and offline browser checks.
+- Next: user review of the faster previews. No product API or local inference calls.
+
+## 2026-12-01 - Prevent partial overlays during hover delay
+
+- Fixed the visibility-only hover delay: descendants can override inherited visibility, so
+  the pending overlay now also has zero opacity and no backdrop blur until the two-second dwell
+  completes. Pointer exit still cancels immediately; click bypass is unchanged.
+- Added a browser regression that forces visible descendants during a frozen pending hover and
+  compares screenshots against the overlay removed entirely. This covers content and blur leaks
+  missed by the previous parent-only visibility assertion.
+- Verification: 23 offline tests, Ruff, and browser timing plus pixel-comparison checks.
+- Next: user review of short hovers on the development branch. No model calls were made.
+
+## 2026-12-01 - Two-second hover dwell
+
+- Category previews now require two continuous seconds of pointer hover. Leaving cancels the
+  pending reveal or dismisses a visible preview immediately; re-entry starts a fresh wait.
+- Click and keyboard-focus behavior stay immediate. The delay runs only in browser CSS.
+- Updated card instructions, README, and browser checks for early exit, re-entry, delayed
+  appearance, immediate dismissal, and click bypass.
+- Verification: 23 offline tests, Ruff, and the offline browser check.
+- Next: user review of hover timing. No product API or local inference calls were made.
+
+## 2026-12-01 - In-place category overlays and restored chart layout
+
+- Replaced below-grid previews with viewport overlays using the same full category content.
+  Hover/focus is translucent and pointer-transparent; clicking opens an opaque, interactive,
+  scrollable category with a sticky Close category control.
+- Widened the overview, retained permanent conclusions/charts, and restored the full distribution
+  layout (density graph, cumulative fit, candidate ranking). Added a zero baseline to histogram
+  bars so observed density displays as filled bars rather than horizontal ticks.
+- Updated README instructions and screenshots. Work remains on `gui-overhaul-preview-cards`.
+- Verification: 23 offline tests, Ruff, browser checks for all five overlays, preview dismissal,
+  click/close, scrolling, histogram bar area, chat behavior, and mobile width.
+- Next: user review of the layout and overlay readability before any merge.
+- Product OpenAI API calls and local inference calls: none.
+
+## 2026-12-01 - Persistent card charts and shared section previews
+
+- Made actual Altair charts and content visible on cards at all times, removing custom SVG
+  thumbnails. The distribution card uses the same chart renderer as the full section.
+- Hover/focus reveals the actual section below the card grid. Click pins it; unpin clears it.
+  A different hover temporarily replaces the pinned view, which returns on pointer exit.
+- All section views are rendered from the completed result; navigation makes no model calls.
+- Validation: 23 automated tests, Ruff, and browser checks for hover switching, dismissal,
+  pinning, full-card navigation, chart rendering, and responsive layout.
+- Next: team feedback on the permanent cards and full section preview flow.
+
+## 2026-12-01 - Content previews inside hover cards
+
+- Added actual section content to all five hover/focus previews: a histogram with candidate
+  curves, exclusion chart, executive findings/actions, agent excerpts, and report metadata.
+- Previews use existing report values and chart data; the clipped view opens into the full
+  section on click. Touch users can see previews without hover.
+- Validation: 23 tests passed, Ruff passed; browser checks cover each preview's content,
+  graph rendering, full-card click, chat dock, and mobile width.
+- Next work: team usability review of preview density and graph readability.
+- No local inference or product API calls were made.
+
+## 2026-12-01 - Card workspace and floating chat dock
+
+- Replaced the inactive left navigation with a top menu and workspace entry button.
+- Added five result preview cards with hover/focus expansion, full-card selection, and
+  full detail views. Analysis controls collapse into setup after a run.
+- Moved chat into a compact right dock that expands on hover/focus or can be pinned.
+  The collapsed topic is a shortened latest question, computed locally without inference.
+- Added narrow-screen positioning, touch controls, reduced-motion styling, and preserved
+  report/chat state across navigation; a new run resets the conversation.
+- Verification: automated offline navigation/state tests, Ruff, and a Selenium browser
+  check of hover, click, dock collapse, and 390px viewport; updated guide screenshots.
+- Next: team review of the new navigation and chat usability on their devices.
+- No model calls or API credits were used for this change.
+
 Add one entry for every meaningful repository change. Keep entries concise and never include API keys or other secrets.
 
 ## 2026-11-17 - Repository opening, simulation, and skeleton
