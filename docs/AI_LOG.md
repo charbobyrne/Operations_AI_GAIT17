@@ -1,5 +1,16 @@
 # Operations AI assisted development log
 
+## 2026-12-03 - Project status and team checkpoint
+
+- Assistant: Codex. Objective: reconcile the integrated repository with the older execution plan
+  and identify concrete remaining work for three developers.
+- Decisions influenced: put the current baseline in a dated checkpoint; prioritize shared fixtures,
+  deterministic grounding validation, then bounded model comparison and demo rehearsal.
+- Files: `docs/CHECKPOINT_2026-12-03.md`, `docs/ARCHITECTURE.md`,
+  `docs/TEAM_EXECUTION_PLAN.md`, and both logs.
+- Verification: documentation review, pytest, and Ruff. Product OpenAI API usage: none;
+  local inference usage: none.
+
 ## 2026-12-02 - One-second hover delay
 
 - Assistant: Codex. Objective: apply the requested delay and keep the same localhost address.

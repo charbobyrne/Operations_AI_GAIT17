@@ -54,6 +54,9 @@ See [STAGE_REPORT_CONTRACTS.md](STAGE_REPORT_CONTRACTS.md) for responsibilities 
 
 ## Next implementation milestones
 
+The current completion status and owner assignments are tracked in
+[CHECKPOINT_2026-12-03.md](CHECKPOINT_2026-12-03.md).
+
 1. Add saved evaluation fixtures for ready, limited, needs-information, and blocked agent reports.
 2. Add repeatable quality, latency, token, and cost comparisons for supported models.
 3. Resolve evidence field paths deterministically and quarantine blocked final-report content.

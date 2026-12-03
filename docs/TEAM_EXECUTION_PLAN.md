@@ -8,6 +8,9 @@ The core version should remain narrow enough to finish in three one-week sprints
 
 ## Current baseline
 
+This section is the original planning baseline. For implemented features and remaining work as of
+December 3, 2026, see [the current checkpoint](CHECKPOINT_2026-12-03.md).
+
 The repository already provides:
 
 - CSV upload and numeric-column selection.

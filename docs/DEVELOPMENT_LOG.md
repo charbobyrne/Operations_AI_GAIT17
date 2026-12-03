@@ -1,5 +1,14 @@
 # Operations AI development log
 
+## 2026-12-03 - Team checkpoint
+
+- Added `CHECKPOINT_2026-12-03.md` to distinguish integrated features from incomplete evaluation,
+  grounding enforcement, model comparison, and demo work. Linked it from the architecture and
+  team plan so the old planning baseline is not mistaken for current status.
+- Verification: documentation review, `python -m pytest`, and `python -m ruff check .`.
+- Next: agree on shared evaluation fixtures and scorecard; each owner takes the checkpoint task.
+- No product API calls or local inference calls were made.
+
 ## 2026-12-02 - Hover delay set to one second
 
 - Set category hover dwell to one second, retaining immediate dismissal and click opening.
