@@ -76,6 +76,12 @@ An evidence reference contains:
 
 Evidence references are required for findings, recommendations, data-quality conclusions, and graph captions. They are pointers for traceability, not a place to add new claims.
 
+After all stages run, `app/core/grounding.py` resolves every reference against the actual typed objects:
+
+- Findings, recommendations, and graph captions with unresolvable references are removed and listed in `grounding.removed_unsupported_claims`. A candidate fit that names an uncomputed distribution is removed as well.
+- An unresolvable data-quality reference, a "usable" claim with zero valid rows, an unresolvable Analyst or Interpreter reference, or an agent-blocked report quarantines the report. The AI-written summary and sections are then replaced with deterministic blocked content, and the issues are listed in `grounding.blocking_issues`.
+- A ready status is downgraded to `needs_more_information` while the evidence still lists missing inputs.
+
 ## Change policy
 
 The team should classify changes before implementation:

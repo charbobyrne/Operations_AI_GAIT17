@@ -9,6 +9,7 @@ from app.ai.stages import (
 )
 from app.analysis.distributions import build_distribution_analysis
 from app.analysis.statistics import analyze_duration_column
+from app.core.grounding import enforce_final_report_grounding
 from app.core.models import PipelineResult
 
 
@@ -26,6 +27,9 @@ def run_pipeline(
     else:
         analyst_report, interpreter_report, final_report = run_ai_stages(evidence, ai_client)
         usage = ai_client.usage_records
+    final_report = enforce_final_report_grounding(
+        final_report, evidence, analyst_report, interpreter_report
+    )
     critic = build_legacy_critic(final_report)
     analyst, interpreter = build_legacy_stage_views(analyst_report, interpreter_report)
     return PipelineResult(

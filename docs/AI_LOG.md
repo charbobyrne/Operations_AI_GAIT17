@@ -1,5 +1,16 @@
 # Operations AI assisted development log
 
+## 2026-12-04 - Final-report grounding enforcement
+
+- **Assistant or tool:** Claude Code (Claude Opus 5.5) development agent.
+- **Objective:** Complete the Output and Grounding checkpoint item: resolve evidence paths deterministically and keep unsupported or blocked content away from the user-facing report.
+- **AI contribution:** Reviewed the repository status, then implemented the shared path resolver, the grounding enforcement module, pipeline integration, offline tests, and documentation.
+- **Decisions influenced:** Remove optional unsupported items instead of blocking the whole report; block and quarantine when required sections or upstream reports are unsupported; record every change rather than repairing it silently; keep enforcement in `app/core` with no model calls.
+- **Files affected:** `app/core/evidence_paths.py`, `app/core/grounding.py`, `app/chat/grounding.py`, `app/orchestration/pipeline.py`, `tests/test_grounding.py`, `docs/FINAL_REPORT_CONTRACT.md`, and both logs.
+- **Verification:** 33 automated tests, Ruff, and an Offline end-to-end run.
+- **Product OpenAI API usage:** None. All work and tests used Offline mode; no product or local-model calls were made.
+- **Human follow-up:** A non-owner should review the remove-versus-block rules before the evaluation fixtures are built on them.
+
 ## 2026-12-03 - Project status and team checkpoint
 
 - Assistant: Codex. Objective: reconcile the integrated repository with the older execution plan

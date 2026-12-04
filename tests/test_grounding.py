@@ -1,0 +1,165 @@
+import pandas as pd
+import pytest
+
+from app.core.evidence_paths import EvidencePathError, resolve_field_path
+from app.core.grounding import QUARANTINE_SUMMARY, enforce_final_report_grounding
+from app.core.models import PipelineResult
+from app.core.report_models import (
+    EvidenceReference,
+    FinalReportV1,
+    RunStatus,
+    SupportedFinding,
+)
+from app.orchestration.pipeline import run_pipeline
+
+
+@pytest.fixture
+def offline_result() -> PipelineResult:
+    frame = pd.DataFrame({"duration": [1.0, 2.0, 2.5, 3.0, 4.0, 5.5, 6.0, 8.0, 9.5, 12.0]})
+    return run_pipeline(frame, "duration", "minutes")
+
+
+def enforce(result: PipelineResult, report: FinalReportV1) -> FinalReportV1:
+    return enforce_final_report_grounding(
+        report, result.evidence, result.analyst_report, result.interpreter_report
+    )
+
+
+def with_changes(report: FinalReportV1, **changes) -> FinalReportV1:
+    data = report.model_dump(mode="json")
+    data.update(changes)
+    return FinalReportV1.model_validate(data)
+
+
+def bad_ref(path: str = "statistics.median_of_everything") -> dict:
+    return {"source": "evidence", "field_path": path, "supports": "Invented."}
+
+
+def test_resolver_handles_nested_and_indexed_paths(offline_result: PipelineResult) -> None:
+    assert resolve_field_path(offline_result.evidence, "statistics.mean") > 0
+    label = resolve_field_path(offline_result.evidence, "distribution_fits[0].label")
+    assert label == offline_result.evidence.distribution_fits[0].label
+    with pytest.raises(EvidencePathError):
+        resolve_field_path(offline_result.evidence, "distribution_fits[99]")
+    with pytest.raises(EvidencePathError):
+        resolve_field_path(offline_result.evidence, "statistics..mean")
+
+
+def test_offline_report_passes_unchanged(offline_result: PipelineResult) -> None:
+    report = offline_result.final_report
+    assert report.grounding.passed
+    assert report.grounding.removed_unsupported_claims == []
+    assert enforce(offline_result, report) == report
+
+
+def test_unsupported_finding_is_removed_and_recorded(offline_result: PipelineResult) -> None:
+    report = offline_result.final_report
+    invented = SupportedFinding(
+        finding_id="invented_bottleneck",
+        statement="The bottleneck is the second agent.",
+        evidence=[EvidenceReference.model_validate(bad_ref("bottleneck_station"))],
+    )
+    tampered = report.model_copy(update={"key_findings": report.key_findings + [invented]})
+
+    enforced = enforce(offline_result, tampered)
+
+    assert [f.finding_id for f in enforced.key_findings] == ["duration_summary"]
+    assert any("invented_bottleneck" in claim for claim in enforced.grounding.removed_unsupported_claims)
+    assert enforced.grounding.passed
+    assert any("removed 1 unsupported" in warning for warning in enforced.warnings)
+
+
+def test_unsupported_recommendation_and_caption_are_removed(offline_result: PipelineResult) -> None:
+    data = offline_result.final_report.model_dump(mode="json")
+    data["recommendations"][0]["evidence"] = [bad_ref()]
+    data["graph_captions"][0]["evidence"] = [bad_ref()]
+
+    enforced = enforce(offline_result, FinalReportV1.model_validate(data))
+
+    assert enforced.recommendations == []
+    assert [c.graph_id for c in enforced.graph_captions] == ["data_quality"]
+    assert len(enforced.grounding.removed_unsupported_claims) == 2
+
+
+def test_invented_distribution_candidate_is_removed(offline_result: PipelineResult) -> None:
+    data = offline_result.final_report.model_dump(mode="json")
+    data["candidate_fit"]["selected_candidate"] = "Pareto"
+
+    enforced = enforce(offline_result, FinalReportV1.model_validate(data))
+
+    assert enforced.candidate_fit.selected_candidate is None
+    assert any("Pareto" in claim for claim in enforced.grounding.removed_unsupported_claims)
+
+
+def test_unresolved_data_quality_reference_quarantines_report(offline_result: PipelineResult) -> None:
+    data = offline_result.final_report.model_dump(mode="json")
+    data["data_quality"]["evidence"] = [bad_ref("rows_that_do_not_exist")]
+
+    enforced = enforce(offline_result, FinalReportV1.model_validate(data))
+
+    assert enforced.run_status == RunStatus.BLOCKED
+    assert not enforced.grounding.passed
+    assert enforced.executive_summary == QUARANTINE_SUMMARY
+    assert enforced.key_findings == []
+    assert enforced.recommendations == []
+    assert enforced.graph_captions == []
+    assert any("rows_that_do_not_exist" in issue for issue in enforced.grounding.blocking_issues)
+
+
+def test_upstream_analyst_mistake_is_not_silently_repaired(offline_result: PipelineResult) -> None:
+    analyst_data = offline_result.analyst_report.model_dump(mode="json")
+    analyst_data["supported_observations"][0]["evidence"] = [bad_ref("invented_metric")]
+    analyst = type(offline_result.analyst_report).model_validate(analyst_data)
+
+    enforced = enforce_final_report_grounding(
+        offline_result.final_report, offline_result.evidence, analyst, offline_result.interpreter_report
+    )
+
+    assert enforced.run_status == RunStatus.BLOCKED
+    assert any("Analyst observation" in issue for issue in enforced.grounding.blocking_issues)
+
+
+def test_agent_blocked_report_content_is_quarantined(offline_result: PipelineResult) -> None:
+    data = offline_result.final_report.model_dump(mode="json")
+    data["run_status"] = "blocked"
+    data["executive_summary"] = "Unsafe AI summary that must not be shown."
+    data["grounding"] = {
+        "passed": False,
+        "summary": "Blocked.",
+        "removed_unsupported_claims": [],
+        "blocking_issues": ["Interpreter claimed a staffing level."],
+    }
+
+    enforced = enforce(offline_result, FinalReportV1.model_validate(data))
+
+    assert enforced.executive_summary == QUARANTINE_SUMMARY
+    assert "Interpreter claimed a staffing level." in enforced.grounding.blocking_issues
+    assert enforced.key_findings == []
+
+
+def test_ready_status_with_missing_inputs_is_downgraded(offline_result: PipelineResult) -> None:
+    report = with_changes(
+        offline_result.final_report,
+        run_status="ready_for_simulation_input",
+        missing_information=[],
+    )
+
+    enforced = enforce(offline_result, report)
+
+    assert enforced.run_status == RunStatus.NEEDS_MORE_INFORMATION
+    assert enforced.missing_information == offline_result.evidence.missing_information
+
+
+def test_usable_data_quality_with_no_valid_rows_blocks(offline_result: PipelineResult) -> None:
+    empty_evidence = offline_result.evidence.model_copy(update={"row_count_valid": 0})
+
+    enforced = enforce_final_report_grounding(
+        offline_result.final_report,
+        empty_evidence,
+        offline_result.analyst_report,
+        offline_result.interpreter_report,
+    )
+
+    assert enforced.run_status == RunStatus.BLOCKED
+    assert not enforced.data_quality.usable_for_descriptive_analysis
+    assert any("no rows were valid" in issue for issue in enforced.grounding.blocking_issues)

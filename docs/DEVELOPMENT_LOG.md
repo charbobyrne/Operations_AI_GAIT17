@@ -1,5 +1,27 @@
 # Operations AI development log
 
+## 2026-12-04 - Deterministic final-report grounding enforcement
+
+### Added
+
+- Moved field-path resolution into `app/core/evidence_paths.py`; local chat citations reuse it.
+- Added `app/core/grounding.py`, applied in the pipeline after all stages (Offline and live). It resolves every final-report, Analyst, and Interpreter evidence reference against the actual typed objects.
+- Findings, recommendations, and graph captions with unresolvable references are removed and recorded in `grounding.removed_unsupported_claims`. A candidate fit that names a distribution not computed in `app/analysis` is removed.
+- Unresolvable data-quality references, a "usable" data-quality claim with zero valid rows, upstream Analyst/Interpreter reference errors, or an agent-blocked report quarantine the report: AI-written summary, findings, recommendations, captions, and fit are replaced with deterministic blocked content.
+- A ready-for-simulation status is downgraded to needs-more-information when the evidence still lists missing inputs, and the change is recorded.
+
+### Validation
+
+- `python -m pytest` (33 passed; 10 new offline grounding tests)
+- `python -m ruff check .`
+- `python scripts\run_e2e_demo.py --offline` (grounding passed, unchanged offline report)
+- No API calls; the API-call ceiling and cost limits are unchanged.
+
+### Next work
+
+- Save ready, needs-information, and blocked final-report fixtures for the shared evaluation set.
+- Have a second developer review the remove-versus-block rules in `app/core/grounding.py`.
+
 ## 2026-12-03 - Team checkpoint
 
 - Added `CHECKPOINT_2026-12-03.md` to distinguish integrated features from incomplete evaluation,
