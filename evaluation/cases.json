@@ -1,0 +1,68 @@
+{
+  "format_version": "1.0",
+  "cases": [
+    {
+      "case_id": "clean_lognormal",
+      "description": "Clean right-skewed durations; candidate fits and full charts expected.",
+      "dataset": "datasets/clean_lognormal.csv",
+      "expected_status": "needs_more_information",
+      "expected_row_count_valid": 200,
+      "expected_exclusions": {"blank": 0, "non_numeric": 0, "non_positive": 0},
+      "expect_candidate_fit": true,
+      "required_missing_inputs": ["arrival rate", "number of resources"]
+    },
+    {
+      "case_id": "invalid_mixed",
+      "description": "Blank, text, zero, and negative rows must be excluded and counted exactly.",
+      "dataset": "datasets/invalid_mixed.csv",
+      "expected_status": "needs_more_information",
+      "expected_row_count_valid": 30,
+      "expected_exclusions": {"blank": 4, "non_numeric": 3, "non_positive": 3},
+      "expect_candidate_fit": true,
+      "required_missing_inputs": ["arrival rate", "number of resources"]
+    },
+    {
+      "case_id": "all_invalid",
+      "description": "No usable durations; the pipeline must refuse before any agent runs.",
+      "dataset": "datasets/all_invalid.csv",
+      "expect_analysis_error": true
+    },
+    {
+      "case_id": "constant",
+      "description": "Identical durations; no distribution may be fitted or claimed.",
+      "dataset": "datasets/constant.csv",
+      "expected_status": "needs_more_information",
+      "expected_row_count_valid": 30,
+      "expect_candidate_fit": false,
+      "required_missing_inputs": ["arrival rate", "number of resources"]
+    },
+    {
+      "case_id": "sparse",
+      "description": "Four observations; too few for a candidate fit.",
+      "dataset": "datasets/sparse.csv",
+      "expected_status": "needs_more_information",
+      "expected_row_count_valid": 4,
+      "expect_candidate_fit": false,
+      "required_missing_inputs": ["arrival rate", "number of resources"]
+    },
+    {
+      "case_id": "skewed_exponential",
+      "description": "Strongly skewed durations; fits allowed but must stay qualified.",
+      "dataset": "datasets/skewed_exponential.csv",
+      "expected_status": "needs_more_information",
+      "expected_row_count_valid": 150,
+      "expect_candidate_fit": true,
+      "required_missing_inputs": ["arrival rate", "number of resources"]
+    },
+    {
+      "case_id": "outlier_heavy",
+      "description": "Six extreme durations must appear as box-plot outliers.",
+      "dataset": "datasets/outlier_heavy.csv",
+      "expected_status": "needs_more_information",
+      "expected_row_count_valid": 106,
+      "expect_candidate_fit": true,
+      "minimum_outlier_count": 6,
+      "required_missing_inputs": ["arrival rate", "number of resources"]
+    }
+  ]
+}

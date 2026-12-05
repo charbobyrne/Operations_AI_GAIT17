@@ -1,5 +1,16 @@
 # Operations AI assisted development log
 
+## 2026-12-04 - Shared evaluation set
+
+- **Assistant or tool:** Claude Code (Claude Opus 5.5) development agent.
+- **Objective:** Build the shared offline evaluation set and scorecard named in the December 3 checkpoint, with no API cost.
+- **AI contribution:** Designed the case format, generated synthetic datasets and saved bundles, and implemented the deterministic scorecard, tests, generator script, and documentation.
+- **Decisions influenced:** Keep fixtures in a top-level `evaluation/` folder shared by tests and future comparisons; score after grounding enforcement; treat saved bundles as hand-authored stand-ins, not model recordings; make live scoring possible only with an explicitly passed client.
+- **Files affected:** `app/evaluation/`, `evaluation/`, `scripts/build_evaluation_set.py`, `tests/test_evaluation_set.py`, `docs/ARCHITECTURE.md`, and both logs.
+- **Verification:** 47 automated tests and Ruff; negative tests confirm the scorer flags unresolved references, prohibited claims, and wrong expectations.
+- **Product OpenAI API usage:** None. All cases ran in Offline mode.
+- **Human follow-up:** The Data Analyst and Interpreter owners should review case expectations and prohibited-claim patterns.
+
 ## 2026-12-04 - Final-report grounding enforcement
 
 - **Assistant or tool:** Claude Code (Claude Opus 5.5) development agent.

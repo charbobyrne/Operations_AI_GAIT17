@@ -1,5 +1,25 @@
 # Operations AI development log
 
+## 2026-12-04 - Shared offline evaluation set and scorecard
+
+### Added
+
+- Added `evaluation/` with seven synthetic dataset cases: clean, invalid/mixed, all-invalid, constant, sparse, skewed, and outlier-heavy. Each case states the expected status, exact row and exclusion counts, whether a fit may be computed and claimed, outliers, and required missing inputs.
+- Added saved `ready`, `needs_information`, and `blocked` stage-output bundles. They cover a fully supported report, invented findings and recommendations, and an upstream Interpreter reference error.
+- Added `app/evaluation` (typed case format and a deterministic scorecard). The scorecard checks that references resolve, that no prohibited operational claims appear, and the expected status, counts, fit and chart behavior. It also records API calls and tokens for the later model comparison.
+- Added `scripts/build_evaluation_set.py`, which regenerates the datasets and bundles offline with a fixed seed.
+
+### Validation
+
+- `python -m pytest` (47 passed; 14 new evaluation tests, including checks that the scorer catches bad output)
+- `python -m ruff check .`
+- No API calls; cost limits unchanged.
+
+### Next work
+
+- Other agent owners should review and extend the cases and prohibited-claim patterns.
+- Build a manually started comparison script that scores at most one bounded run per case per model configuration.
+
 ## 2026-12-04 - Deterministic final-report grounding enforcement
 
 ### Added

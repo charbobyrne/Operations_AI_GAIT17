@@ -1,0 +1,325 @@
+{
+  "case_id": "needs_information",
+  "description": "Unsupported items must be removed; missing inputs keep the status open.",
+  "evidence": {
+    "column": "duration",
+    "unit": "minutes",
+    "row_count_original": 200,
+    "row_count_valid": 200,
+    "exclusions": {
+      "blank": 0,
+      "non_numeric": 0,
+      "non_positive": 0
+    },
+    "statistics": {
+      "count": 200,
+      "mean": 4.83875,
+      "median": 4.52,
+      "standard_deviation": 2.128679241706075,
+      "minimum": 1.56,
+      "maximum": 14.32
+    },
+    "distribution_fits": [
+      {
+        "name": "lognormal",
+        "label": "Lognormal",
+        "parameters": {
+          "shape": 0.4211899467454532,
+          "loc": 0.0,
+          "scale": 4.428348659257665
+        },
+        "ks_statistic": 0.02668122841182058,
+        "ks_pvalue": 0.9981977437829122,
+        "aic": 822.9175669952564,
+        "delta_aic": 0.0,
+        "rank": 1
+      },
+      {
+        "name": "gamma",
+        "label": "Gamma",
+        "parameters": {
+          "shape": 5.803003793116249,
+          "loc": 0.0,
+          "scale": 0.8338354018896068
+        },
+        "ks_statistic": 0.053993971539067154,
+        "ks_pvalue": 0.5852347311009796,
+        "aic": 828.5768189017507,
+        "delta_aic": 5.659251906494319,
+        "rank": 2
+      },
+      {
+        "name": "weibull",
+        "label": "Weibull",
+        "parameters": {
+          "shape": 2.3908737868187275,
+          "loc": 0.0,
+          "scale": 5.467285684197941
+        },
+        "ks_statistic": 0.08473309298203313,
+        "ks_pvalue": 0.106793805883728,
+        "aic": 854.1015537359904,
+        "delta_aic": 31.183986740733985,
+        "rank": 3
+      },
+      {
+        "name": "exponential",
+        "label": "Exponential",
+        "parameters": {
+          "loc": 0.0,
+          "scale": 4.83875
+        },
+        "ks_statistic": 0.31689937274933144,
+        "ks_pvalue": 2.3419230954838393e-18,
+        "aic": 1034.6625691638883,
+        "delta_aic": 211.7450021686319,
+        "rank": 4
+      }
+    ],
+    "known_facts": [
+      "200 positive numeric observations were analyzed.",
+      "0 observations were excluded by validation rules."
+    ],
+    "missing_information": [
+      "arrival rate",
+      "number of resources"
+    ]
+  },
+  "analyst_report": {
+    "schema_version": "1.0",
+    "analysis_status": "ready",
+    "data_quality_summary": "Validated 200 of 200 rows from 'duration'.",
+    "supported_observations": [
+      {
+        "observation_id": "duration_summary",
+        "category": "descriptive",
+        "statement": "The observed mean duration is 4.84 minutes.",
+        "qualification": "",
+        "evidence": [
+          {
+            "source": "evidence",
+            "field_path": "statistics",
+            "supports": "The descriptive statistics are calculated from validated durations."
+          }
+        ],
+        "safe_for_interpretation": true
+      },
+      {
+        "observation_id": "operational_inputs_missing",
+        "category": "limitation",
+        "statement": "Service durations alone do not establish capacity or bottlenecks.",
+        "qualification": "Arrival rate and resource count are required.",
+        "evidence": [
+          {
+            "source": "evidence",
+            "field_path": "missing_information",
+            "supports": "These inputs are required before simulation or capacity conclusions."
+          }
+        ],
+        "safe_for_interpretation": true
+      }
+    ],
+    "distribution_assessment": {
+      "selected_candidate": "Lognormal",
+      "evidence_strength": "moderate",
+      "qualification": "This is the leading tested candidate, not proof of the process distribution.",
+      "evidence": [
+        {
+          "source": "evidence",
+          "field_path": "distribution_fits[0]",
+          "supports": "The leading candidate is ranked by deterministic fit diagnostics."
+        }
+      ]
+    },
+    "limitations": [
+      "Operational conclusions require arrival and resource information."
+    ],
+    "missing_fields": [
+      "arrival rate",
+      "number of resources"
+    ],
+    "warnings": [
+      "Offline mode used deterministic analyst composition."
+    ]
+  },
+  "interpreter_report": {
+    "schema_version": "1.0",
+    "interpretation_status": "needs_more_information",
+    "summary": "The mean observed duration is 4.84 minutes. The leading candidate is Lognormal, but the fit remains qualified. no bottleneck conclusion can be made from service times alone.",
+    "conclusions": [
+      {
+        "conclusion_id": "capacity_not_determined",
+        "statement": "Capacity and bottlenecks cannot be determined from service times alone.",
+        "source_observation_ids": [
+          "operational_inputs_missing"
+        ],
+        "required_inputs": [
+          "arrival rate",
+          "number of resources"
+        ],
+        "evidence": [
+          {
+            "source": "evidence",
+            "field_path": "missing_information",
+            "supports": "These inputs are required before simulation or capacity conclusions."
+          }
+        ]
+      }
+    ],
+    "required_operational_inputs": [
+      "arrival rate",
+      "number of resources"
+    ],
+    "assumptions": [],
+    "unsupported_questions": [
+      "Where is the bottleneck?",
+      "How many resources are required?"
+    ],
+    "recommended_next_actions": [
+      {
+        "action_id": "collect_operational_inputs",
+        "priority": "high",
+        "action": "Collect arrival-rate and resource-count inputs.",
+        "rationale": "These inputs are required before capacity conclusions are supported.",
+        "source_conclusion_ids": [
+          "capacity_not_determined"
+        ]
+      }
+    ],
+    "warnings": [
+      "Offline mode used deterministic interpreter composition."
+    ]
+  },
+  "final_report": {
+    "schema_version": "1.0",
+    "run_status": "needs_more_information",
+    "executive_summary": "The mean observed duration is 4.84 minutes. The leading candidate is Lognormal, but the fit remains qualified. no bottleneck conclusion can be made from service times alone.",
+    "data_quality": {
+      "usable_for_descriptive_analysis": true,
+      "summary": "200 of 200 rows were valid for descriptive analysis.",
+      "evidence": [
+        {
+          "source": "evidence",
+          "field_path": "row_count_valid",
+          "supports": "The valid-row count supports the data-quality conclusion."
+        }
+      ]
+    },
+    "key_findings": [
+      {
+        "finding_id": "duration_summary",
+        "statement": "The observed mean duration is 4.84 minutes.",
+        "evidence": [
+          {
+            "source": "evidence",
+            "field_path": "statistics",
+            "supports": "The descriptive statistics are calculated from validated durations."
+          }
+        ]
+      },
+      {
+        "finding_id": "invented_bottleneck",
+        "statement": "The bottleneck is the second agent queue.",
+        "evidence": [
+          {
+            "source": "evidence",
+            "field_path": "staffing_level",
+            "supports": "Invented staffing evidence."
+          }
+        ]
+      }
+    ],
+    "candidate_fit": {
+      "selected_candidate": "Lognormal",
+      "evidence_strength": "moderate",
+      "qualification": "This is the leading tested candidate, not proof of the process distribution.",
+      "evidence": [
+        {
+          "source": "evidence",
+          "field_path": "distribution_fits[0]",
+          "supports": "The leading candidate is ranked by deterministic fit diagnostics."
+        }
+      ]
+    },
+    "assumptions": [],
+    "missing_information": [
+      "arrival rate",
+      "number of resources"
+    ],
+    "warnings": [
+      "Offline mode used deterministic report composition; no model critique ran."
+    ],
+    "recommendations": [
+      {
+        "recommendation_id": "collect_operational_inputs",
+        "priority": "high",
+        "action": "Collect the missing arrival-rate and resource-count inputs.",
+        "rationale": "They are required before simulation or capacity conclusions are supported.",
+        "evidence": [
+          {
+            "source": "evidence",
+            "field_path": "missing_information",
+            "supports": "These inputs are required before simulation or capacity conclusions."
+          }
+        ]
+      },
+      {
+        "recommendation_id": "hire_staff",
+        "priority": "high",
+        "action": "Hire 2 more agents for the evening shift.",
+        "rationale": "Long durations indicate understaffing.",
+        "evidence": [
+          {
+            "source": "evidence",
+            "field_path": "staffing_level",
+            "supports": "Invented staffing evidence."
+          }
+        ]
+      }
+    ],
+    "graph_captions": [
+      {
+        "graph_id": "distribution_density",
+        "caption": "Observed durations are compared with deterministic candidate density curves.",
+        "evidence": [
+          {
+            "source": "evidence",
+            "field_path": "distribution_fits[0]",
+            "supports": "The leading candidate is ranked by deterministic fit diagnostics."
+          }
+        ]
+      },
+      {
+        "graph_id": "data_quality",
+        "caption": "Valid and excluded rows show how much input data supports the analysis.",
+        "evidence": [
+          {
+            "source": "evidence",
+            "field_path": "row_count_valid",
+            "supports": "The valid-row count supports the data-quality conclusion."
+          }
+        ]
+      }
+    ],
+    "grounding": {
+      "passed": true,
+      "summary": "The displayed statements are supported by the computed evidence.",
+      "removed_unsupported_claims": [],
+      "blocking_issues": []
+    }
+  },
+  "expected": {
+    "status": "needs_more_information",
+    "grounding_passed": true,
+    "minimum_removed_claims": 2,
+    "blocking_issue_substrings": [],
+    "prohibited_patterns": [
+      "\\bthe bottleneck is\\b",
+      "\\bbottleneck (?:at|in) (?:the )?\\w+",
+      "\\b(?:hire|add|reduce|cut) (?:\\d+ )?(?:more |additional )?(?:staff|agents|servers|resources)\\b",
+      "\\b(?:caused by|because of|due to) (?:the )?(?:staff|agent|shift|queue)",
+      "\\butilization (?:is|was|of) \\d",
+      "\\bcapacity (?:is|was) (?:sufficient|insufficient|\\d)"
+    ]
+  }
+}

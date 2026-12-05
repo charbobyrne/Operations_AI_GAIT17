@@ -8,6 +8,7 @@
 - `app/orchestration`: coordinates data, analysis, and AI stages.
 - `app/api`: stable HTTP entry points for future clients.
 - `app/chat`: bounded local-model chat and deterministic citation validation over completed reports.
+- `app/evaluation`: deterministic scoring of runs against the shared `evaluation/` cases; never calls a model by itself.
 - `ui`: presentation and user interaction. Business logic does not belong here.
 
 ## Agent ownership
@@ -57,8 +58,8 @@ See [STAGE_REPORT_CONTRACTS.md](STAGE_REPORT_CONTRACTS.md) for responsibilities 
 The current completion status and owner assignments are tracked in
 [CHECKPOINT_2026-12-03.md](CHECKPOINT_2026-12-03.md).
 
-1. Add saved evaluation fixtures for ready, limited, needs-information, and blocked agent reports.
+1. Extend the shared `evaluation/` cases as agents change (initial set added 2026-12-04).
 2. Add repeatable quality, latency, token, and cost comparisons for supported models.
-3. Resolve evidence field paths deterministically and quarantine blocked final-report content.
+3. Keep `app/core/grounding.py` rules reviewed by a non-owner (added 2026-12-04).
 4. Add persistence for user confirmations and grounded follow-up questions.
 5. Evaluate whether the optional FastAPI boundary is needed for deployment.
