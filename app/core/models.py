@@ -1,6 +1,6 @@
 from pydantic import BaseModel, Field
 
-from app.core.report_models import FinalReportV1
+from app.core.report_models import EvidenceStrength, FinalReportV1
 from app.core.stage_models import AnalystReportV1, InterpreterReportV1
 
 
@@ -80,6 +80,9 @@ class EvidencePackage(BaseModel):
     exclusions: ExclusionSummary
     statistics: DescriptiveStatistics
     distribution_fits: list[DistributionFitResult] = Field(default_factory=list)
+    excluded_percent: float = 0.0
+    leading_fit_support: EvidenceStrength = EvidenceStrength.NOT_ASSESSED
+    leading_fit_support_reason: str = "No distribution ranking was produced."
     known_facts: list[str] = Field(default_factory=list)
     missing_information: list[str] = Field(default_factory=lambda: ["arrival rate", "number of resources"])
 

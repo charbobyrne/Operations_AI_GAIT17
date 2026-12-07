@@ -126,3 +126,84 @@ def test_invalid_reply_raises_schema_error_and_records_usage() -> None:
 
     assert len(client.client.responses.calls) == 1
     assert len(client.usage_records) == 1
+
+
+def test_schema_error_names_fields_without_echoing_reply() -> None:
+    client = make_client()
+    client.client.responses = FakeResponses(output_text='{"stage": "test", "summary": "secret-ish text", "blocking": "maybe"}')
+
+    with pytest.raises(AIOutputError) as caught:
+        generate_once(client)
+
+    assert "blocking" in str(caught.value)
+    assert "secret-ish text" not in str(caught.value)
+
+
+def test_ready_interpreter_with_required_inputs_is_downgraded_and_recorded() -> None:
+    import json
+
+    from app.ai.stages import make_interpreter_status_consistent
+    from app.core.stage_models import InterpretationStatus, InterpreterReportV1
+
+    reply = {
+        "schema_version": "1.0",
+        "interpretation_status": "ready",
+        "summary": "Durations are summarized.",
+        "conclusions": [],
+        "required_operational_inputs": ["arrival rate", "number of resources"],
+        "assumptions": [],
+        "unsupported_questions": [],
+        "recommended_next_actions": [],
+        "warnings": [],
+    }
+    client = make_client()
+    client.client.responses = FakeResponses(output_text=json.dumps(reply))
+
+    report = client.generate(
+        task="interpreter",
+        instructions="Use supplied evidence only.",
+        evidence=SmallEvidence(),
+        response_type=InterpreterReportV1,
+        prepare=make_interpreter_status_consistent,
+    )
+
+    assert report.interpretation_status == InterpretationStatus.NEEDS_MORE_INFORMATION
+    assert any("Status corrected" in warning for warning in report.warnings)
+    assert len(client.usage_records) == 1
+
+
+def test_final_status_correction_only_moves_toward_caution() -> None:
+    from app.ai.stages import make_final_status_consistent
+
+    ready_with_gaps = make_final_status_consistent(
+        {
+            "run_status": "ready_for_simulation_input",
+            "missing_information": ["arrival rate"],
+            "grounding": {"passed": True},
+        }
+    )
+    assert ready_with_gaps["run_status"] == "needs_more_information"
+    assert ready_with_gaps["warnings"]
+
+    failed_but_open = make_final_status_consistent(
+        {"run_status": "needs_more_information", "grounding": {"passed": False}}
+    )
+    assert failed_but_open["run_status"] == "blocked"
+
+    blocked_but_passed = make_final_status_consistent(
+        {"run_status": "blocked", "grounding": {"passed": True}}
+    )
+    assert blocked_but_passed["run_status"] == "blocked"
+    assert blocked_but_passed["grounding"]["passed"] is False
+
+    consistent = {"run_status": "needs_more_information", "grounding": {"passed": True}}
+    assert make_final_status_consistent(dict(consistent)) == consistent
+
+
+def test_non_json_reply_raises_clear_error() -> None:
+    client = make_client()
+    client.client.responses = FakeResponses(output_text="not json")
+
+    with pytest.raises(AIOutputError, match="not valid JSON"):
+        generate_once(client)
+    assert len(client.usage_records) == 1

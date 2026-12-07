@@ -81,6 +81,7 @@ After all stages run, `app/core/grounding.py` resolves every reference against t
 - Findings, recommendations, and graph captions with unresolvable references are removed and listed in `grounding.removed_unsupported_claims`. A candidate fit that names an uncomputed distribution is removed as well.
 - An unresolvable data-quality reference, a "usable" claim with zero valid rows, an unresolvable Analyst or Interpreter reference, or an agent-blocked report quarantines the report. The AI-written summary and sections are then replaced with deterministic blocked content, and the issues are listed in `grounding.blocking_issues`.
 - A ready status is downgraded to `needs_more_information` while the evidence still lists missing inputs.
+- `candidate_fit.evidence_strength` is lowered to `evidence.leading_fit_support` when it is higher. That level is computed in `app/analysis` and is never above `moderate`, because a goodness-of-fit test on parameters fitted to the same sample cannot confirm a distribution. Wording that calls a fit strong, confirmed, or proven adds a visible warning.
 
 ## Change policy
 

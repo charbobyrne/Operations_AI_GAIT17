@@ -35,6 +35,7 @@ class FakeAIClient:
         evidence: BaseModel,
         response_type: type[BaseModel],
         critic: bool = False,
+        prepare=None,
     ) -> BaseModel:
         self.tasks.append(task)
         self.usage_records.append(

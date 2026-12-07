@@ -7,7 +7,6 @@ from app.core.report_models import (
     CandidateFitConclusion,
     DataQualityConclusion,
     EvidenceReference,
-    EvidenceStrength,
     FinalReportV1,
     GraphCaption,
     GroundingDecision,
@@ -46,6 +45,11 @@ summary under 140 words. Warnings should be short and actionable. Set blocking t
 the proposed interpretation is unsafe or materially unsupported. Keep the report compact so it
 fits the output limit: at most four items in any list, one short sentence per statement, at most
 two evidence references per item, and a few words in each "supports" field.
+Never calculate new numbers such as percentages or ratios; quote only values present in the
+evidence, such as excluded_percent. Call the top-ranked distribution the leading tested candidate.
+A KS p-value from parameters fitted to the same sample cannot confirm a fit, so never describe a
+fit as strong, confirmed, or proven, and never set evidence_strength above
+evidence.leading_fit_support.
 """.strip()
 
 
@@ -63,6 +67,8 @@ INTERPRETER_INSTRUCTIONS = (
     "interpretation. Identify required operational inputs and unsupported questions. "
     "Recommendations may collect missing inputs or prepare a supported next step, but "
     "must not invent capacity, staffing, causality, or bottlenecks. Use schema_version 1.0. "
+    "Set interpretation_status to needs_more_information whenever "
+    "required_operational_inputs is not empty; use ready only when it is empty. "
     + COMMON_RULES
 )
 
@@ -72,9 +78,63 @@ OUTPUT_INSTRUCTIONS = (
     "Recommendations must request supported next actions or missing inputs; do not invent "
     "operational prescriptions. Remove unsupported claims and record them in grounding. "
     "Use schema_version 1.0. Set run_status to blocked when grounding fails, otherwise use "
-    "needs_more_information whenever required inputs remain. A candidate fit is not proof. "
+    "needs_more_information whenever required inputs remain. Use ready_for_simulation_input "
+    "only when missing_information is empty. If grounding.passed is false, run_status must be "
+    "blocked, and a blocked report must have grounding.passed false. A candidate fit is not proof. "
+    "Graph captions must describe what each graph shows: data_quality compares valid and "
+    "excluded rows; distribution_density overlays candidate densities on the histogram; "
+    "cumulative_fit compares the empirical and candidate cumulative curves; box_plot shows "
+    "spread and outliers. Use the same wording for the same statistic throughout the report. "
     + COMMON_RULES
 )
+
+
+MAX_WARNINGS = 20
+
+
+def _add_warning(data: dict, text: str) -> None:
+    warnings = data.setdefault("warnings", [])
+    if isinstance(warnings, list) and len(warnings) < MAX_WARNINGS:
+        warnings.append(text)
+
+
+def make_interpreter_status_consistent(data: dict) -> dict:
+    """Downgrade a 'ready' Interpreter status that lists required inputs, and record it.
+
+    Only ever makes the status more cautious; the change is visible in the report warnings.
+    """
+
+    if data.get("interpretation_status") == "ready" and data.get("required_operational_inputs"):
+        data["interpretation_status"] = "needs_more_information"
+        _add_warning(
+            data,
+            "Status corrected from ready to needs_more_information because required "
+            "operational inputs are listed.",
+        )
+    return data
+
+
+def make_final_status_consistent(data: dict) -> dict:
+    """Make the final status agree with grounding and missing inputs, always toward caution."""
+
+    grounding = data.get("grounding")
+    if isinstance(grounding, dict):
+        failed = grounding.get("passed") is False
+        blocked = data.get("run_status") == "blocked"
+        if failed != blocked:
+            data["run_status"] = "blocked"
+            grounding["passed"] = False
+            issues = grounding.setdefault("blocking_issues", [])
+            if isinstance(issues, list) and len(issues) < MAX_WARNINGS:
+                issues.append("Run status and grounding decision disagreed; the report was blocked.")
+    if data.get("run_status") == "ready_for_simulation_input" and data.get("missing_information"):
+        data["run_status"] = "needs_more_information"
+        _add_warning(
+            data,
+            "Status corrected from ready_for_simulation_input to needs_more_information "
+            "because missing information is listed.",
+        )
+    return data
 
 
 def run_ai_stages(
@@ -91,6 +151,7 @@ def run_ai_stages(
         instructions=INTERPRETER_INSTRUCTIONS,
         evidence=InterpretationContext(evidence=evidence, analyst=analyst),
         response_type=InterpreterReportV1,
+        prepare=make_interpreter_status_consistent,
     )
     validate_stage_lineage(analyst, interpreter)
     final_report = client.generate(
@@ -99,6 +160,7 @@ def run_ai_stages(
         evidence=CritiqueContext(evidence=evidence, analyst=analyst, interpreter=interpreter),
         response_type=FinalReportV1,
         critic=True,
+        prepare=make_final_status_consistent,
     )
     return analyst, interpreter, final_report
 
@@ -187,7 +249,7 @@ def run_placeholder_stages(
         ],
         distribution_assessment=AnalystDistributionAssessment(
             selected_candidate=fit.label if fit else None,
-            evidence_strength=EvidenceStrength.MODERATE if fit else EvidenceStrength.NOT_ASSESSED,
+            evidence_strength=evidence.leading_fit_support,
             qualification=(
                 "This is the leading tested candidate, not proof of the process distribution."
                 if fit
@@ -260,7 +322,7 @@ def run_placeholder_stages(
         ],
         candidate_fit=CandidateFitConclusion(
             selected_candidate=fit.label if fit else None,
-            evidence_strength=EvidenceStrength.MODERATE if fit else EvidenceStrength.NOT_ASSESSED,
+            evidence_strength=evidence.leading_fit_support,
             qualification=(
                 "This is the leading tested candidate, not proof of the process distribution."
                 if fit

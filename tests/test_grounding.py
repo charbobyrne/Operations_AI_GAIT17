@@ -66,7 +66,7 @@ def test_unsupported_finding_is_removed_and_recorded(offline_result: PipelineRes
     assert [f.finding_id for f in enforced.key_findings] == ["duration_summary"]
     assert any("invented_bottleneck" in claim for claim in enforced.grounding.removed_unsupported_claims)
     assert enforced.grounding.passed
-    assert any("removed 1 unsupported" in warning for warning in enforced.warnings)
+    assert any("removed or corrected 1 unsupported" in warning for warning in enforced.warnings)
 
 
 def test_unsupported_recommendation_and_caption_are_removed(offline_result: PipelineResult) -> None:
@@ -163,3 +163,25 @@ def test_usable_data_quality_with_no_valid_rows_blocks(offline_result: PipelineR
     assert enforced.run_status == RunStatus.BLOCKED
     assert not enforced.data_quality.usable_for_descriptive_analysis
     assert any("no rows were valid" in issue for issue in enforced.grounding.blocking_issues)
+
+
+def test_fit_strength_above_evidence_is_lowered(offline_result: PipelineResult) -> None:
+    data = offline_result.final_report.model_dump(mode="json")
+    data["candidate_fit"]["evidence_strength"] = "strong"
+
+    enforced = enforce(offline_result, FinalReportV1.model_validate(data))
+
+    assert enforced.candidate_fit.evidence_strength == offline_result.evidence.leading_fit_support
+    assert any("lowered from strong" in claim for claim in enforced.grounding.removed_unsupported_claims)
+
+
+def test_fit_overclaim_wording_adds_visible_warning(offline_result: PipelineResult) -> None:
+    report = with_changes(
+        offline_result.final_report,
+        executive_summary="Durations show a strong lognormal fit that confirms the distribution.",
+    )
+
+    enforced = enforce(offline_result, report)
+
+    assert any("Fit wording overstates" in warning for warning in enforced.warnings)
+    assert enforced.grounding.passed

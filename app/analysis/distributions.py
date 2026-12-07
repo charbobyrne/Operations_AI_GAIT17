@@ -15,6 +15,7 @@ from app.core.models import (
     HistogramBin,
     VisualizationData,
 )
+from app.core.report_models import EvidenceStrength
 
 DISTRIBUTIONS = (
     ("exponential", "Exponential", stats.expon, ("loc", "scale")),
@@ -136,6 +137,37 @@ def _box_plot(values: np.ndarray) -> BoxPlotSummary:
     )
 
 
+# Thresholds for how clearly the leading candidate outranks the runner-up (Burnham & Anderson):
+# a delta AIC below 4 leaves the runner-up plausible. Goodness-of-fit tests on parameters
+# estimated from the same sample cannot confirm a fit, so support is never rated "strong".
+MIN_FIT_SAMPLE = 30
+CLEAR_DELTA_AIC = 4.0
+
+
+def assess_leading_fit(fits: list[DistributionFitResult], sample_size: int) -> tuple[EvidenceStrength, str]:
+    """Deterministic support level for the leading candidate; never above moderate."""
+
+    if not fits:
+        return EvidenceStrength.NOT_ASSESSED, "No distribution ranking was produced."
+    leader = fits[0]
+    if sample_size < MIN_FIT_SAMPLE:
+        return (
+            EvidenceStrength.WEAK,
+            f"{leader.label} ranks first, but {sample_size} observations are too few for a reliable ranking.",
+        )
+    if len(fits) > 1 and fits[1].delta_aic < CLEAR_DELTA_AIC:
+        return (
+            EvidenceStrength.WEAK,
+            (f"{leader.label} ranks first, but {fits[1].label} is within {CLEAR_DELTA_AIC:g} AIC "
+            "and remains plausible."),
+        )
+    return (
+        EvidenceStrength.MODERATE,
+        (f"{leader.label} is the leading tested candidate by AIC. A candidate ranking is not "
+        "confirmation of the process distribution."),
+    )
+
+
 def build_distribution_analysis(
     frame: pd.DataFrame,
     column: str,
@@ -167,8 +199,15 @@ def build_distribution_analysis(
             if math.isfinite(float(density)) and math.isfinite(float(cdf))
         )
 
+    support, reason = assess_leading_fit(fits, len(values))
     return (
-        evidence.model_copy(update={"distribution_fits": fits}),
+        evidence.model_copy(
+            update={
+                "distribution_fits": fits,
+                "leading_fit_support": support,
+                "leading_fit_support_reason": reason,
+            }
+        ),
         VisualizationData(
             histogram=_histogram(values),
             distribution_curves=curves,

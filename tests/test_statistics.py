@@ -19,3 +19,13 @@ def test_analysis_rejects_column_without_positive_numbers() -> None:
     frame = pd.DataFrame({"packing_time": [None, -1, "bad"]})
     with pytest.raises(AnalysisError, match="no positive numeric values"):
         analyze_duration_column(frame, "packing_time")
+
+
+def test_excluded_percent_is_calculated_in_python() -> None:
+    import pandas as pd
+
+    from app.analysis.statistics import analyze_duration_column
+
+    evidence = analyze_duration_column(pd.DataFrame({"d": [1, 2, "", "x", 0, 5, 6, 7]}), "d")
+
+    assert evidence.excluded_percent == 37.5

@@ -80,3 +80,12 @@ def test_scorer_detects_wrong_exclusion_counts() -> None:
     score = evaluate_dataset_case(wrong)
 
     assert [check.name for check in score.failures] == ["exclusions"]
+
+
+def test_recorded_live_output_overclaims_fit_before_grounding() -> None:
+    from app.core.grounding import find_fit_overclaims
+
+    live = next(item for item in SAVED_RUNS if item.case_id.startswith("live-"))
+
+    assert find_fit_overclaims(live.final_report)
+    assert live.final_report.candidate_fit.evidence_strength.value == "strong"

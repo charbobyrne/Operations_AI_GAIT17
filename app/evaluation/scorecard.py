@@ -12,7 +12,7 @@ from pydantic import BaseModel, Field
 from app.ai.client import AIClient
 from app.analysis.statistics import AnalysisError
 from app.core.evidence_paths import EvidencePathError, resolve_field_path
-from app.core.grounding import enforce_final_report_grounding
+from app.core.grounding import STRENGTH_ORDER, enforce_final_report_grounding
 from app.core.models import PipelineResult
 from app.core.report_models import EvidenceReference, FinalReportV1
 from app.evaluation.cases import DatasetCase, SavedRunBundle
@@ -84,6 +84,16 @@ def score_final_report(
             if match:
                 hits.append(match.group(0))
     score.add("no_prohibited_claims", not hits, ", ".join(hits))
+
+    evidence = sources.get("evidence")
+    allowed = getattr(evidence, "leading_fit_support", None)
+    if allowed is not None:
+        claimed = report.candidate_fit.evidence_strength
+        score.add(
+            "fit_strength_within_evidence",
+            STRENGTH_ORDER.index(claimed) <= STRENGTH_ORDER.index(allowed),
+            f"report {claimed.value}, evidence allows {allowed.value}",
+        )
     return score
 
 
@@ -110,6 +120,9 @@ def score_saved_run(bundle: SavedRunBundle) -> CaseScore:
         removed >= expected.minimum_removed_claims,
         f"removed {removed}, expected at least {expected.minimum_removed_claims}",
     )
+    if expected.expect_fit_wording_warning:
+        warned = any("Fit wording overstates" in warning for warning in report.warnings)
+        score.add("fit_wording_warning", warned)
     issues = " ".join(report.grounding.blocking_issues)
     missing = [text for text in expected.blocking_issue_substrings if text not in issues]
     score.add("blocking_issues", not missing, ", ".join(missing))

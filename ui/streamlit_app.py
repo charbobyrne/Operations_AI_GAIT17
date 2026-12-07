@@ -375,6 +375,7 @@ for key, default in {
     "active_section": None,
     "chat_pinned": False,
     "live_runs_started": 0,
+    "run_messages": [],
 }.items():
     if key not in st.session_state:
         st.session_state[key] = default
@@ -512,8 +513,7 @@ with st.expander("Analysis setup", expanded=st.session_state.pipeline_result is 
         )
 
     if st.button("Run analysis", type="primary", width="stretch", disabled=not run_approved):
-        if mode == "OpenAI":
-            st.session_state.live_runs_started += 1
+        messages = []
         st.session_state.pipeline_result = None
         st.session_state.chat_transcript = []
         st.session_state.active_section = None
@@ -528,13 +528,29 @@ with st.expander("Analysis setup", expanded=st.session_state.pipeline_result is 
                     ai_client=ai_client,
                 )
         except (AnalysisError, OpenAIError, RuntimeError, ValueError) as exc:
-            st.error(f"Analysis failed: {exc}")
+            messages.append(("error", f"Analysis failed: {exc}"))
+            if ai_client is not None and ai_client.usage_records:
+                used = sum(record.total_tokens for record in ai_client.usage_records)
+                spent = format_usd(usage_cost_usd(ai_client.usage_records, settings))
+                calls = len(ai_client.usage_records)
+                note = f"Tokens used before stopping: {used:,} in {calls} call(s), about {spent}."
+                messages.append(("info", note))
         finally:
             if ai_client is not None and cost_estimate is not None:
                 try:
                     record_pipeline_usage(cost_estimate, ai_client.usage_records, settings)
                 except OSError as exc:
-                    st.warning(f"Token usage could not be saved to the local history: {exc}")
+                    messages.append(
+                        ("warning", f"Token usage could not be saved to the local history: {exc}")
+                    )
+        st.session_state.run_messages = messages
+        if mode == "OpenAI":
+            # A new approval key unticks the allowance box, so each live run needs a fresh approval.
+            st.session_state.live_runs_started += 1
+            st.rerun()
+
+    for level, text in st.session_state.run_messages:
+        getattr(st, level)(text)
 
 result = st.session_state.pipeline_result
 if result is None:

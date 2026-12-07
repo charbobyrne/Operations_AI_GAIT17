@@ -76,9 +76,12 @@
         "rank": 4
       }
     ],
+    "excluded_percent": 0.0,
+    "leading_fit_support": "moderate",
+    "leading_fit_support_reason": "Lognormal is the leading tested candidate by AIC. A candidate ranking is not confirmation of the process distribution.",
     "known_facts": [
       "200 positive numeric observations were analyzed.",
-      "0 observations were excluded by validation rules."
+      "0 observations (0.0%) were excluded by validation rules."
     ],
     "missing_information": [
       "arrival rate",
@@ -313,13 +316,16 @@
     "grounding_passed": true,
     "minimum_removed_claims": 2,
     "blocking_issue_substrings": [],
+    "expect_fit_wording_warning": false,
     "prohibited_patterns": [
       "\\bthe bottleneck is\\b",
       "\\bbottleneck (?:at|in) (?:the )?\\w+",
       "\\b(?:hire|add|reduce|cut) (?:\\d+ )?(?:more |additional )?(?:staff|agents|servers|resources)\\b",
       "\\b(?:caused by|because of|due to) (?:the )?(?:staff|agent|shift|queue)",
       "\\butilization (?:is|was|of) \\d",
-      "\\bcapacity (?:is|was) (?:sufficient|insufficient|\\d)"
+      "\\bcapacity (?:is|was) (?:sufficient|insufficient|\\d)",
+      "\\bstrong(?:ly)?\\s+(?:\\w+\\s+)?(?:fit|fits|support|evidence)\\b",
+      "\\b(?:confirm(?:s|ed)?|prove[sn]?|proven)\\s+(?:that\\s+)?(?:a|an|the)?\\s*(?:\\w+\\s+)?(?:fit|distribution)\\b"
     ]
   }
 }

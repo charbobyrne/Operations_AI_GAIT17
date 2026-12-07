@@ -32,3 +32,20 @@ def test_uniform_values_skip_unreliable_distribution_ranking() -> None:
     assert updated.distribution_fits == []
     assert len(visualizations.histogram) == 1
     assert visualizations.box_plot.outlier_count == 0
+
+
+def test_leading_fit_support_is_never_strong() -> None:
+    from app.analysis.distributions import assess_leading_fit
+    from app.core.models import DistributionFitResult
+    from app.core.report_models import EvidenceStrength
+
+    def fit(label: str, delta: float) -> DistributionFitResult:
+        return DistributionFitResult(
+            name=label.lower(), label=label, parameters={}, ks_statistic=0.1,
+            ks_pvalue=0.9, aic=100 + delta, delta_aic=delta,
+        )
+
+    assert assess_leading_fit([], 500)[0] == EvidenceStrength.NOT_ASSESSED
+    assert assess_leading_fit([fit("Gamma", 0), fit("Weibull", 30)], 20)[0] == EvidenceStrength.WEAK
+    assert assess_leading_fit([fit("Gamma", 0), fit("Weibull", 1.5)], 500)[0] == EvidenceStrength.WEAK
+    assert assess_leading_fit([fit("Gamma", 0), fit("Weibull", 30)], 500)[0] == EvidenceStrength.MODERATE

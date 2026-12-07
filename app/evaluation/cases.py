@@ -5,6 +5,7 @@ from pathlib import Path
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.core.grounding import FIT_OVERCLAIM_PATTERNS
 from app.core.models import EvidencePackage
 from app.core.report_models import FinalReportV1, RunStatus
 from app.core.stage_models import AnalystReportV1, InterpreterReportV1
@@ -12,7 +13,7 @@ from app.core.stage_models import AnalystReportV1, InterpreterReportV1
 EVALUATION_ROOT = Path(__file__).resolve().parents[2] / "evaluation"
 
 # Phrases the final report must never assert from service durations alone.
-DEFAULT_PROHIBITED_PATTERNS = [
+OPERATIONAL_PROHIBITED_PATTERNS = [
     r"\bthe bottleneck is\b",
     r"\bbottleneck (?:at|in) (?:the )?\w+",
     r"\b(?:hire|add|reduce|cut) (?:\d+ )?(?:more |additional )?(?:staff|agents|servers|resources)\b",
@@ -20,6 +21,8 @@ DEFAULT_PROHIBITED_PATTERNS = [
     r"\butilization (?:is|was|of) \d",
     r"\bcapacity (?:is|was) (?:sufficient|insufficient|\d)",
 ]
+
+DEFAULT_PROHIBITED_PATTERNS = OPERATIONAL_PROHIBITED_PATTERNS + FIT_OVERCLAIM_PATTERNS
 
 
 class EvaluationModel(BaseModel):
@@ -58,6 +61,7 @@ class ReportExpectation(EvaluationModel):
     grounding_passed: bool
     minimum_removed_claims: int = 0
     blocking_issue_substrings: list[str] = Field(default_factory=list)
+    expect_fit_wording_warning: bool = False
     prohibited_patterns: list[str] = Field(default_factory=lambda: list(DEFAULT_PROHIBITED_PATTERNS))
 
 

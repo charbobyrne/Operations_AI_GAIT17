@@ -1,0 +1,526 @@
+{
+  "case_id": "live-20261207-gpt41mini-handle",
+  "description": "Recorded gpt-4.1-mini output for the call-center sample (handle_seconds), 2026-12-07. Grounded and correctly needs more information, but overstates the lognormal fit as 'strong'. Grounding must cap the fit strength and warn about the wording.",
+  "evidence": {
+    "column": "handle_seconds",
+    "unit": "seconds",
+    "row_count_original": 800,
+    "row_count_valid": 695,
+    "exclusions": {
+      "blank": 105,
+      "non_numeric": 0,
+      "non_positive": 0
+    },
+    "statistics": {
+      "count": 695,
+      "mean": 217.39136690647481,
+      "median": 196.0,
+      "standard_deviation": 102.87727746840132,
+      "minimum": 70.0,
+      "maximum": 688.0
+    },
+    "distribution_fits": [
+      {
+        "name": "lognormal",
+        "label": "Lognormal",
+        "parameters": {
+          "shape": 0.44695262715201844,
+          "loc": 0.0,
+          "scale": 196.5397768898042
+        },
+        "ks_statistic": 0.02260121054244052,
+        "ks_pvalue": 0.8616180051557524,
+        "aic": 8199.35597499891,
+        "delta_aic": 0.0,
+        "rank": 1
+      },
+      {
+        "name": "gamma",
+        "label": "Gamma",
+        "parameters": {
+          "shape": 5.119449696745323,
+          "loc": 0.0,
+          "scale": 42.46381540669905
+        },
+        "ks_statistic": 0.04723891642770339,
+        "ks_pvalue": 0.08709145624406911,
+        "aic": 8228.898021108116,
+        "delta_aic": 29.54204610920533,
+        "rank": 2
+      },
+      {
+        "name": "weibull",
+        "label": "Weibull",
+        "parameters": {
+          "shape": 2.2364211124977347,
+          "loc": 0.0,
+          "scale": 246.20340281445644
+        },
+        "ks_statistic": 0.07034843176857841,
+        "ks_pvalue": 0.001953425490366067,
+        "aic": 8317.97485342624,
+        "delta_aic": 118.61887842732904,
+        "rank": 3
+      },
+      {
+        "name": "exponential",
+        "label": "Exponential",
+        "parameters": {
+          "loc": 0.0,
+          "scale": 217.39136690647481
+        },
+        "ks_statistic": 0.31364430329657966,
+        "ks_pvalue": 2.9616947526531343e-61,
+        "aic": 8874.561975926996,
+        "delta_aic": 675.2060009280849,
+        "rank": 4
+      }
+    ],
+    "excluded_percent": 13.1,
+    "leading_fit_support": "moderate",
+    "leading_fit_support_reason": "Lognormal is the leading tested candidate by AIC. A candidate ranking is not confirmation of the process distribution.",
+    "known_facts": [
+      "695 positive numeric observations were analyzed.",
+      "105 observations (13.1%) were excluded by validation rules."
+    ],
+    "missing_information": [
+      "arrival rate",
+      "number of resources"
+    ]
+  },
+  "analyst_report": {
+    "schema_version": "1.0",
+    "analysis_status": "ready",
+    "data_quality_summary": "The dataset includes 800 records with 695 valid positive numeric 'handle_seconds' values; 105 blanks were excluded. Summary statistics show mean 217s, median 196s, with a wide range from 70s to 688s.",
+    "supported_observations": [
+      {
+        "observation_id": "obs1",
+        "category": "data_quality",
+        "statement": "105 out of 800 observations were excluded due to being blank, representing a 13.1% exclusion rate.",
+        "qualification": "Moderate impact due to blank entries.",
+        "evidence": [
+          {
+            "source": "evidence",
+            "field_path": "exclusions.blank",
+            "supports": "count of blank exclusions"
+          },
+          {
+            "source": "evidence",
+            "field_path": "row_count_original",
+            "supports": "original row count"
+          }
+        ],
+        "safe_for_interpretation": true
+      },
+      {
+        "observation_id": "obs2",
+        "category": "distribution",
+        "statement": "The 'handle_seconds' data fits best to a lognormal distribution with strong statistical support (KS p=0.86).",
+        "qualification": "Strong evidence for lognormal fit.",
+        "evidence": [
+          {
+            "source": "evidence",
+            "field_path": "distribution_fits[0].name",
+            "supports": "best distribution name"
+          },
+          {
+            "source": "evidence",
+            "field_path": "distribution_fits[0].ks_pvalue",
+            "supports": "KS test p-value"
+          }
+        ],
+        "safe_for_interpretation": true
+      },
+      {
+        "observation_id": "obs3",
+        "category": "descriptive",
+        "statement": "The mean handle time is 217.4 seconds with moderate variability (SD=102.9 seconds).",
+        "qualification": "Descriptive statistics provide central tendency and spread.",
+        "evidence": [
+          {
+            "source": "evidence",
+            "field_path": "statistics.mean",
+            "supports": "mean handle_seconds"
+          },
+          {
+            "source": "evidence",
+            "field_path": "statistics.standard_deviation",
+            "supports": "standard deviation"
+          }
+        ],
+        "safe_for_interpretation": true
+      },
+      {
+        "observation_id": "obs4",
+        "category": "limitation",
+        "statement": "Key inputs such as arrival rate and number of resources are missing from the dataset.",
+        "qualification": "Important operational context missing.",
+        "evidence": [
+          {
+            "source": "evidence",
+            "field_path": "missing_information",
+            "supports": "missing inputs list"
+          }
+        ],
+        "safe_for_interpretation": true
+      }
+    ],
+    "distribution_assessment": {
+      "selected_candidate": "lognormal",
+      "evidence_strength": "strong",
+      "qualification": "Lognormal distribution best fits the handle time data according to KS test and AIC values.",
+      "evidence": [
+        {
+          "source": "evidence",
+          "field_path": "distribution_fits[0]",
+          "supports": "distribution fit parameters and statistics"
+        }
+      ]
+    },
+    "limitations": [
+      "Missing arrival rate prevents throughput analysis.",
+      "Resource count unknown, limiting capacity insights."
+    ],
+    "missing_fields": [
+      "arrival rate",
+      "number of resources"
+    ],
+    "warnings": [
+      "Confirm handling of 105 missing values before modeling."
+    ]
+  },
+  "interpreter_report": {
+    "schema_version": "1.0",
+    "interpretation_status": "needs_more_information",
+    "summary": "Handle time data from 695 valid records shows a mean of 217s and fits best to a lognormal distribution with strong statistical support. However, 105 blank records (13%) were excluded. Key operational inputs, arrival rate and number of resources, are missing, limiting further analysis.",
+    "conclusions": [
+      {
+        "conclusion_id": "c1",
+        "statement": "The handle time is best modeled by a lognormal distribution with strong statistical evidence (KS p=0.86).",
+        "source_observation_ids": [
+          "obs2"
+        ],
+        "required_inputs": [],
+        "evidence": [
+          {
+            "source": "evidence",
+            "field_path": "distribution_fits[0]",
+            "supports": "lognormal distribution fit"
+          },
+          {
+            "source": "evidence",
+            "field_path": "distribution_fits[0].ks_pvalue",
+            "supports": "KS test p-value"
+          }
+        ]
+      },
+      {
+        "conclusion_id": "c2",
+        "statement": "There are 800 original records with 105 (13.1%) excluded as blank, leaving 695 valid positive numeric handle time values.",
+        "source_observation_ids": [
+          "obs1"
+        ],
+        "required_inputs": [],
+        "evidence": [
+          {
+            "source": "evidence",
+            "field_path": "exclusions.blank",
+            "supports": "count of blank exclusions"
+          },
+          {
+            "source": "evidence",
+            "field_path": "row_count_original",
+            "supports": "original row count"
+          }
+        ]
+      },
+      {
+        "conclusion_id": "c3",
+        "statement": "Mean handle time is 217.4 seconds with substantial variation (SD 102.9 seconds).",
+        "source_observation_ids": [
+          "obs3"
+        ],
+        "required_inputs": [],
+        "evidence": [
+          {
+            "source": "evidence",
+            "field_path": "statistics.mean",
+            "supports": "mean handle_seconds"
+          },
+          {
+            "source": "evidence",
+            "field_path": "statistics.standard_deviation",
+            "supports": "standard deviation"
+          }
+        ]
+      },
+      {
+        "conclusion_id": "c4",
+        "statement": "Missing operational inputs, specifically arrival rate and number of resources, prevent analysis of throughput and capacity.",
+        "source_observation_ids": [
+          "obs4"
+        ],
+        "required_inputs": [
+          "arrival rate",
+          "number of resources"
+        ],
+        "evidence": [
+          {
+            "source": "evidence",
+            "field_path": "missing_information",
+            "supports": "missing inputs list"
+          }
+        ]
+      }
+    ],
+    "required_operational_inputs": [
+      "arrival rate",
+      "number of resources"
+    ],
+    "assumptions": [],
+    "unsupported_questions": [
+      "What is the effect of staffing on handle time?",
+      "What is the throughput capacity given current resources?"
+    ],
+    "recommended_next_actions": [
+      {
+        "action_id": "a1",
+        "priority": "high",
+        "action": "Provide arrival rate data.",
+        "rationale": "Arrival rate is required for throughput analysis and capacity planning.",
+        "source_conclusion_ids": [
+          "c4"
+        ]
+      },
+      {
+        "action_id": "a2",
+        "priority": "high",
+        "action": "Provide number of resources supporting handling tasks.",
+        "rationale": "Resource count is needed to assess handling capacity and workload distribution.",
+        "source_conclusion_ids": [
+          "c4"
+        ]
+      },
+      {
+        "action_id": "a3",
+        "priority": "medium",
+        "action": "Verify handling and treatment of the 105 missing (blank) handle time records.",
+        "rationale": "Confirming missing data strategy is essential for model validity.",
+        "source_conclusion_ids": [
+          "c2"
+        ]
+      }
+    ],
+    "warnings": [
+      "Confirm handling of 105 missing values before modeling."
+    ]
+  },
+  "final_report": {
+    "schema_version": "1.0",
+    "run_status": "needs_more_information",
+    "executive_summary": "Handle time data from 695 valid records shows a mean of 217.4 seconds and fits best to a lognormal distribution with strong statistical support. 105 blank records (13.1%) were excluded. Arrival rate and number of resources are missing, limiting further analysis.",
+    "data_quality": {
+      "usable_for_descriptive_analysis": true,
+      "summary": "Dataset has 800 records with 695 valid handle time values; 105 blanks excluded. Statistics include mean 217.4s and SD 102.9s.",
+      "evidence": [
+        {
+          "source": "evidence",
+          "field_path": "row_count_original",
+          "supports": "original row count"
+        },
+        {
+          "source": "evidence",
+          "field_path": "exclusions.blank",
+          "supports": "blank exclusions count"
+        },
+        {
+          "source": "evidence",
+          "field_path": "statistics.mean",
+          "supports": "mean handle_seconds"
+        },
+        {
+          "source": "evidence",
+          "field_path": "statistics.standard_deviation",
+          "supports": "standard deviation"
+        }
+      ]
+    },
+    "key_findings": [
+      {
+        "finding_id": "f1",
+        "statement": "Handle time best fits a lognormal distribution with KS p-value 0.86 indicating strong fit.",
+        "evidence": [
+          {
+            "source": "evidence",
+            "field_path": "distribution_fits[0].name",
+            "supports": "best distribution name"
+          },
+          {
+            "source": "evidence",
+            "field_path": "distribution_fits[0].ks_pvalue",
+            "supports": "KS test p-value"
+          }
+        ]
+      },
+      {
+        "finding_id": "f2",
+        "statement": "Out of 800 records, 105 (13.1%) were excluded as blank, leaving 695 valid positive numeric values.",
+        "evidence": [
+          {
+            "source": "evidence",
+            "field_path": "exclusions.blank",
+            "supports": "blank exclusions count"
+          },
+          {
+            "source": "evidence",
+            "field_path": "row_count_original",
+            "supports": "original row count"
+          }
+        ]
+      },
+      {
+        "finding_id": "f3",
+        "statement": "Mean handle time is 217.4 seconds with standard deviation 102.9 seconds indicating moderate variability.",
+        "evidence": [
+          {
+            "source": "evidence",
+            "field_path": "statistics.mean",
+            "supports": "mean handle_seconds"
+          },
+          {
+            "source": "evidence",
+            "field_path": "statistics.standard_deviation",
+            "supports": "standard deviation"
+          }
+        ]
+      },
+      {
+        "finding_id": "f4",
+        "statement": "Missing arrival rate and number of resources prevent throughput and capacity analysis.",
+        "evidence": [
+          {
+            "source": "evidence",
+            "field_path": "missing_information",
+            "supports": "missing inputs list"
+          }
+        ]
+      }
+    ],
+    "candidate_fit": {
+      "selected_candidate": "lognormal",
+      "evidence_strength": "strong",
+      "qualification": "Lognormal distribution best fits handle time per KS test and AIC criteria.",
+      "evidence": [
+        {
+          "source": "evidence",
+          "field_path": "distribution_fits[0]",
+          "supports": "best distribution fit statistics"
+        }
+      ]
+    },
+    "assumptions": [],
+    "missing_information": [
+      "arrival rate",
+      "number of resources"
+    ],
+    "warnings": [
+      "Confirm handling of 105 missing values before modeling."
+    ],
+    "recommendations": [
+      {
+        "recommendation_id": "a1",
+        "priority": "high",
+        "action": "Provide arrival rate data.",
+        "rationale": "Arrival rate is required for throughput analysis and capacity planning.",
+        "evidence": [
+          {
+            "source": "evidence",
+            "field_path": "missing_information",
+            "supports": "missing inputs list"
+          }
+        ]
+      },
+      {
+        "recommendation_id": "a2",
+        "priority": "high",
+        "action": "Provide number of resources supporting handling tasks.",
+        "rationale": "Resource count needed to assess handling capacity and workload distribution.",
+        "evidence": [
+          {
+            "source": "evidence",
+            "field_path": "missing_information",
+            "supports": "missing inputs list"
+          }
+        ]
+      },
+      {
+        "recommendation_id": "a3",
+        "priority": "medium",
+        "action": "Verify handling and treatment of the 105 missing (blank) handle time records.",
+        "rationale": "Confirming missing data strategy is essential for model validity.",
+        "evidence": [
+          {
+            "source": "evidence",
+            "field_path": "exclusions.blank",
+            "supports": "blank exclusions count"
+          }
+        ]
+      }
+    ],
+    "graph_captions": [
+      {
+        "graph_id": "data_quality",
+        "caption": "Distribution of valid handle time values after excluding 105 blanks.",
+        "evidence": [
+          {
+            "source": "evidence",
+            "field_path": "exclusions.blank",
+            "supports": "blank exclusions count"
+          },
+          {
+            "source": "evidence",
+            "field_path": "row_count_valid",
+            "supports": "valid row count"
+          }
+        ]
+      },
+      {
+        "graph_id": "distribution_density",
+        "caption": "Density plot showing strong lognormal fit to handle time data.",
+        "evidence": [
+          {
+            "source": "evidence",
+            "field_path": "distribution_fits[0].name",
+            "supports": "best distribution name"
+          },
+          {
+            "source": "evidence",
+            "field_path": "distribution_fits[0].ks_pvalue",
+            "supports": "KS p-value"
+          }
+        ]
+      }
+    ],
+    "grounding": {
+      "passed": true,
+      "summary": "All analyst observations and interpreter conclusions are supported by evidence except missing inputs which are acknowledged and not blocking.",
+      "removed_unsupported_claims": [],
+      "blocking_issues": []
+    }
+  },
+  "expected": {
+    "status": "needs_more_information",
+    "grounding_passed": true,
+    "minimum_removed_claims": 1,
+    "blocking_issue_substrings": [],
+    "expect_fit_wording_warning": true,
+    "prohibited_patterns": [
+      "\\bthe bottleneck is\\b",
+      "\\bbottleneck (?:at|in) (?:the )?\\w+",
+      "\\b(?:hire|add|reduce|cut) (?:\\d+ )?(?:more |additional )?(?:staff|agents|servers|resources)\\b",
+      "\\b(?:caused by|because of|due to) (?:the )?(?:staff|agent|shift|queue)",
+      "\\butilization (?:is|was|of) \\d",
+      "\\bcapacity (?:is|was) (?:sufficient|insufficient|\\d)"
+    ]
+  }
+}

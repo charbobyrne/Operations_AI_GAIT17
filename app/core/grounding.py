@@ -6,6 +6,7 @@ mistakes block the report, and blocked reports are quarantined so AI-written con
 reach the user-facing summary. No model is called here.
 """
 
+import re
 from typing import Any
 
 from app.core.evidence_paths import EvidencePathError, resolve_field_path
@@ -22,6 +23,22 @@ from app.core.report_models import (
 from app.core.stage_models import AnalystReportV1, InterpreterReportV1
 
 MAX_LIST_ITEMS = 20
+
+STRENGTH_ORDER = [
+    EvidenceStrength.NOT_ASSESSED,
+    EvidenceStrength.WEAK,
+    EvidenceStrength.MODERATE,
+    EvidenceStrength.STRONG,
+]
+
+# Wording that presents a candidate distribution as confirmed or strongly supported.
+FIT_OVERCLAIM_PATTERNS = [
+    r"\bstrong(?:ly)?\s+(?:\w+\s+)?(?:fit|fits|support|evidence)\b",
+    (
+        r"\b(?:confirm(?:s|ed)?|prove[sn]?|proven)\s+(?:that\s+)?(?:a|an|the)?\s*(?:\w+\s+)?"
+        r"(?:fit|distribution)\b"
+    ),
+]
 
 QUARANTINE_SUMMARY = (
     "The AI-written report was withheld because it did not pass deterministic grounding checks. "
@@ -71,6 +88,22 @@ def find_upstream_grounding_issues(
                 f"Interpreter conclusion '{conclusion.conclusion_id}' cites a missing field: {path}."
             )
     return issues
+
+
+def find_fit_overclaims(report: FinalReportV1) -> list[str]:
+    """Phrases in user-facing text that overstate distribution-fit support."""
+
+    texts = [report.executive_summary, report.candidate_fit.qualification]
+    texts += [finding.statement for finding in report.key_findings]
+    texts += [caption.caption for caption in report.graph_captions]
+    texts += [f"{item.action} {item.rationale}" for item in report.recommendations]
+    hits = []
+    for text in texts:
+        for pattern in FIT_OVERCLAIM_PATTERNS:
+            match = re.search(pattern, text, flags=re.IGNORECASE)
+            if match:
+                hits.append(match.group(0))
+    return hits
 
 
 def _candidate_is_known(candidate: str, evidence: EvidencePackage) -> bool:
@@ -178,6 +211,25 @@ def enforce_final_report_grounding(
             qualification="The candidate-fit conclusion was removed because its evidence did not resolve.",
         ).model_dump(mode="json")
 
+    strength = EvidenceStrength(data["candidate_fit"]["evidence_strength"])
+    allowed = evidence.leading_fit_support
+    if STRENGTH_ORDER.index(strength) > STRENGTH_ORDER.index(allowed):
+        data["candidate_fit"]["evidence_strength"] = allowed.value
+        removed.append(
+            f"Candidate-fit strength lowered from {strength.value} to {allowed.value}: "
+            f"{evidence.leading_fit_support_reason}"
+        )
+
+    overclaims = find_fit_overclaims(report)
+    fit_warning = None
+    if overclaims and evidence.distribution_fits:
+        quoted = ", ".join(f'"{phrase}"' for phrase in dict.fromkeys(overclaims))
+        fit_warning = (
+            f"Fit wording overstates the evidence ({quoted}). Treat "
+            f"{evidence.distribution_fits[0].label} as the leading tested candidate, not a "
+            "confirmed distribution."
+        )
+
     if not report.grounding.passed or blocking:
         if not blocking:
             blocking.append("The Output and Grounding Agent marked the report as blocked.")
@@ -189,9 +241,12 @@ def enforce_final_report_grounding(
         data["missing_information"] = _cap(list(evidence.missing_information))
 
     new_removals = len(removed) - len(report.grounding.removed_unsupported_claims)
+    added_warnings = [fit_warning] if fit_warning else []
     if new_removals:
-        data["warnings"] = _cap(
-            report.warnings + [f"Deterministic grounding removed {new_removals} unsupported item(s)."]
+        added_warnings.append(
+            f"Deterministic grounding removed or corrected {new_removals} unsupported item(s)."
         )
+    if added_warnings:
+        data["warnings"] = _cap(report.warnings + added_warnings)
     data["grounding"]["removed_unsupported_claims"] = _cap(removed)
     return FinalReportV1.model_validate(data)

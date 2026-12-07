@@ -1,5 +1,41 @@
 # Operations AI assisted development log
 
+## 2026-12-07 - Fit overclaiming fix and recorded live run
+
+- **Assistant or tool:** Claude Code (Claude Opus 5.5) development agent.
+- **Objective:** Review the first successful live report, then fix the overstated distribution-fit claims and the model-calculated percentage.
+- **AI contribution:** Reviewed all three stage reports against the evidence and the design rules. Implemented the deterministic exclusion percentage and fit-support level, the grounding cap and wording warning, the prompt rules, the scorer checks, and the recorded live bundle with tests.
+- **Decisions influenced:**
+  - Cap the fit rating at moderate, because a fitted-parameter KS test cannot confirm a fit.
+  - Warn about overstated wording instead of deleting otherwise useful findings.
+  - Keep real model output as a regression case.
+- **Files affected:** `app/analysis/statistics.py`, `app/analysis/distributions.py`, `app/core/models.py`, `app/core/grounding.py`, `app/ai/stages.py`, `app/evaluation/`, `evaluation/`, tests, `docs/FINAL_REPORT_CONTRACT.md`, and both logs.
+- **Verification:** 70 automated tests and Ruff, with fake clients and saved bundles only.
+- **Product OpenAI API usage:** None by the assistant. The developer's successful manual run cost $0.0063; today's five manual attempts totaled about $0.017.
+- **Human follow-up:** Run one live test to confirm the wording change; the Data Analyst owner should review the fit-support thresholds.
+
+## 2026-12-07 - Live status consistency fix
+
+- **Assistant or tool:** Claude Code (Claude Opus 5.5) development agent.
+- **Objective:** Fix the Interpreter schema failure revealed by the field-level error, and prevent the same contradiction in the Output stage.
+- **AI contribution:** Identified the "ready with required inputs" contradiction; added explicit prompt rules and a recorded correction applied only toward caution; added tests and log entries.
+- **Decisions influenced:** Keep contract validators strict and apply corrections only in the AI layer before validation; never upgrade a status; record every correction for the user.
+- **Files affected:** `app/ai/stages.py`, `app/ai/client.py`, `tests/test_ai_safety.py`, `tests/test_pipeline.py`, and both logs.
+- **Verification:** 64 automated tests and Ruff, with fake clients only.
+- **Product OpenAI API usage:** None by the assistant. The developer's fourth manual run used two calls, about $0.0031.
+- **Human follow-up:** Run once more to confirm the full pipeline, then have the Interpreter owner review the correction rule.
+
+## 2026-12-07 - Interpreter schema failure diagnostics
+
+- **Assistant or tool:** Claude Code (Claude Opus 5.5) development agent.
+- **Objective:** Find out why the third live run's Interpreter reply failed validation, and make the cause visible on the next run.
+- **AI contribution:** Confirmed from the local usage history that the reply was not cut off. The likely causes are rules the API schema cannot express (unique IDs, or "ready" status with required inputs) or a field constraint. Added field-level error details without the reply text, a spent-token notice on failure, and the approval reset.
+- **Decisions influenced:** Diagnose from a field-level error on the next run rather than guess at prompt changes.
+- **Files affected:** `app/ai/client.py`, `ui/streamlit_app.py`, `tests/test_ai_safety.py`, and both logs.
+- **Verification:** 61 automated tests and Ruff, with fake clients only.
+- **Product OpenAI API usage:** None by the assistant. The developer's third manual run used two calls, about $0.0031.
+- **Human follow-up:** Run once more and share the field-level error.
+
 ## 2026-12-07 - Token allowance confirmation
 
 - **Assistant or tool:** Claude Code (Claude Opus 5.5) development agent.

@@ -46,8 +46,10 @@ def analyze_duration_column(frame: pd.DataFrame, column: str, unit: str = "minut
         row_count_valid=len(valid),
         exclusions=exclusions,
         statistics=DescriptiveStatistics(count=len(valid), **values),
+        excluded_percent=round(100 * exclusions.total / len(frame), 1),
         known_facts=[
             f"{len(valid)} positive numeric observations were analyzed.",
-            f"{exclusions.total} observations were excluded by validation rules.",
+            (f"{exclusions.total} observations ({100 * exclusions.total / len(frame):.1f}%) were "
+            "excluded by validation rules."),
         ],
     )

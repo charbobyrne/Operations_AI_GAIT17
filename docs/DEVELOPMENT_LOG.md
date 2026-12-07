@@ -1,5 +1,80 @@
 # Operations AI development log
 
+## 2026-12-07 - Distribution-fit overclaiming and the first recorded live run
+
+### Context
+
+- The first complete live run (gpt-4.1-mini, sample `handle_seconds`) worked: all three stages finished, every evidence reference resolved, and the status was correctly needs-more-information. It cost $0.0063 against a $0.0048 estimate; the usage history now calibrates later estimates.
+- Problems found in that run:
+  - All three agents called the lognormal fit "strong" on the basis of a KS p-value of 0.86, and the final report rated the evidence `strong`.
+  - The model calculated the 13.1% exclusion rate itself.
+  - One graph caption described the wrong chart, and the same spread was given different wording in different places.
+
+### Added
+
+- `EvidencePackage.excluded_percent`, computed in `app/analysis`.
+- `leading_fit_support` and its reason, computed in `app/analysis`:
+  - not assessed when nothing was fitted;
+  - weak below 30 observations, or when the runner-up is within 4 AIC;
+  - otherwise moderate, and never strong.
+- Grounding lowers a higher `candidate_fit.evidence_strength` to that level and records the change. Wording that calls a fit strong, confirmed, or proven adds a visible warning.
+- Prompt rules: quote numbers from the evidence instead of calculating them; call the top fit the leading tested candidate; describe each graph correctly; use consistent wording.
+- Scorer: fit-overclaim phrases are now prohibited by default, and a new check requires the fit strength to stay within the evidence.
+- Saved the live run as `evaluation/reports/live-20261207-gpt41mini-handle.json`, the first recorded real-output regression case.
+- Offline reports use the computed support level instead of a fixed `moderate`.
+
+### Validation
+
+- `python -m pytest` (70 passed)
+- `python -m ruff check .`
+- No API calls in testing.
+
+### Next work
+
+- Run one manual live test to confirm the new prompt rules remove the overclaiming wording.
+
+## 2026-12-07 - Status consistency for live Interpreter and Output replies
+
+### Changed
+
+- The fourth manual live run showed the cause of the Interpreter failure: it returned `ready` while listing required operational inputs, which `InterpreterReportV1` rejects. That run used two calls, about $0.0031.
+- The Interpreter and Output prompts now state the status rules explicitly.
+- Before validation, the AI layer makes contradictory statuses consistent, but only toward caution:
+  - Interpreter `ready` with required inputs becomes `needs_more_information`.
+  - Final `ready_for_simulation_input` with missing information becomes `needs_more_information`.
+  - A status and grounding decision that disagree become `blocked`.
+  
+  Each correction is recorded in the report's warnings or blocking issues. Statuses are never upgraded, and the strict contract validators are unchanged.
+- Non-JSON replies now raise a clear error.
+
+### Validation
+
+- `python -m pytest` (64 passed; new tests cover the Interpreter downgrade through the client, the final-status rules, and non-JSON replies)
+- `python -m ruff check .`
+
+### Next work
+
+- Repeat the manual live run to confirm all three stages complete.
+- The Interpreter owner should review the prompt wording and the correction rule.
+
+## 2026-12-07 - Clearer live-run failures
+
+### Changed
+
+- A third manual live run, with the 1,000-token limit active, completed the Analyst call and then stopped because the Interpreter reply failed `InterpreterReportV1` validation. It was not cut off: 3,698 input and 1,036 output tokens across two calls, about $0.0031. The error did not say which field failed.
+- Schema errors now list up to three failing field locations and messages. The model's reply text is never included.
+- After a failed live run, the workspace shows the tokens and cost used before stopping.
+- The approval box now unticks immediately after each live run. Previously it stayed ticked on screen until the next interaction.
+
+### Validation
+
+- `python -m pytest` (61 passed; new test confirms field names appear without echoing reply text)
+- `python -m ruff check .`
+
+### Next work
+
+- Repeat the manual live run to see which Interpreter field fails, then fix that prompt or rule.
+
 ## 2026-12-07 - Token allowance confirmation before OpenAI runs
 
 ### Added

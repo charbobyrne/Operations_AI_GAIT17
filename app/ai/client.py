@@ -1,3 +1,5 @@
+import json
+from collections.abc import Callable
 from typing import Protocol, TypeVar
 
 from openai import OpenAI
@@ -14,6 +16,16 @@ class AIOutputError(RuntimeError):
     """Raised when a model reply is cut off or does not match the stage schema."""
 
 
+def describe_validation_errors(error: ValidationError, limit: int = 3) -> str:
+    """Field locations and messages only; never echoes the model's reply text."""
+
+    parts = []
+    for item in error.errors(include_input=False, include_url=False)[:limit]:
+        location = ".".join(str(part) for part in item["loc"]) or "report"
+        parts.append(f"{location}: {item['msg']}")
+    return "; ".join(parts)
+
+
 class AIClient(Protocol):
     """Provider-neutral contract used by AI stages."""
 
@@ -27,6 +39,7 @@ class AIClient(Protocol):
         evidence: BaseModel,
         response_type: type[ResponseT],
         critic: bool = False,
+        prepare: Callable[[dict], dict] | None = None,
     ) -> ResponseT: ...
 
 
@@ -57,6 +70,7 @@ class OpenAIClient:
         evidence: BaseModel,
         response_type: type[ResponseT],
         critic: bool = False,
+        prepare: Callable[[dict], dict] | None = None,
     ) -> ResponseT:
         if self.call_count >= self.settings.openai_max_calls_per_run:
             raise RuntimeError(
@@ -94,11 +108,20 @@ class OpenAIClient:
             raise AIOutputError(f"The {task} stage returned an incomplete reply ({reason}).")
 
         try:
-            return response_type.model_validate_json(response.output_text)
+            data = json.loads(response.output_text)
+        except json.JSONDecodeError as error:
+            raise AIOutputError(
+                f"The {task} stage returned a reply that is not valid JSON. The run was stopped."
+            ) from error
+        if prepare is not None and isinstance(data, dict):
+            data = prepare(data)
+        try:
+            return response_type.model_validate(data)
         except ValidationError as error:
             raise AIOutputError(
                 f"The {task} stage returned a report that does not match its schema "
-                f"({error.error_count()} validation error(s)). The run was stopped."
+                f"({error.error_count()} validation error(s): {describe_validation_errors(error)}). "
+                "The run was stopped."
             ) from error
 
     def _record_usage(self, task: str, model: str, response: object) -> None:
