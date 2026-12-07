@@ -82,6 +82,39 @@ def render_cost_estimate(estimate, live: bool) -> None:
         )
 
 
+def confirm_token_allowance(estimate, selection: tuple) -> bool:
+    """Require explicit approval of one live run's token allowance before it can start.
+
+    The approval resets whenever the data, column, or unit changes, and after every live run.
+    """
+
+    calls = len(estimate.stages)
+    per_call_output = estimate.stages[0].maximum_output_tokens if estimate.stages else 0
+    with st.container(border=True):
+        st.markdown("**Confirm token allowance for this OpenAI run**")
+        st.markdown(
+            f"- **Expected use:** ~{estimate.estimated_input_tokens:,} input + "
+            f"~{estimate.estimated_output_tokens:,} output = "
+            f"~{estimate.estimated_input_tokens + estimate.estimated_output_tokens:,} tokens "
+            f"(about {format_usd(estimate.estimated_cost_usd)})\n"
+            f"- **Allowance:** {calls} calls, each limited to {per_call_output:,} output tokens. "
+            f"Up to ~{estimate.maximum_input_tokens:,} input + "
+            f"{estimate.maximum_output_tokens:,} output tokens in total "
+            f"(at most {format_usd(estimate.maximum_cost_usd)})\n"
+            "- A stage that reaches its limit stops the run. Nothing is retried, and the tokens "
+            "already used are still recorded."
+        )
+        if estimate.exceeds_input_limit:
+            st.error("This data exceeds the input limit, so the run cannot be approved.")
+            return False
+        approval_key = f"approve_live_{hash(selection)}_{st.session_state.live_runs_started}"
+        return st.checkbox(
+            f"I approve up to {estimate.maximum_input_tokens + estimate.maximum_output_tokens:,} "
+            f"tokens (at most {format_usd(estimate.maximum_cost_usd)}) for one run",
+            key=approval_key,
+        )
+
+
 def render_data_quality_chart(evidence) -> None:
     exclusions = evidence.exclusions
     frame = pd.DataFrame(
@@ -341,6 +374,7 @@ for key, default in {
     "chat_transcript": [],
     "active_section": None,
     "chat_pinned": False,
+    "live_runs_started": 0,
 }.items():
     if key not in st.session_state:
         st.session_state[key] = default
@@ -471,7 +505,15 @@ with st.expander("Analysis setup", expanded=st.session_state.pipeline_result is 
     if cost_estimate is not None:
         render_cost_estimate(cost_estimate, live=mode == "OpenAI")
 
-    if st.button("Run analysis", type="primary", width="stretch"):
+    run_approved = True
+    if mode == "OpenAI":
+        run_approved = cost_estimate is not None and confirm_token_allowance(
+            cost_estimate, (data_label, len(data), column, unit)
+        )
+
+    if st.button("Run analysis", type="primary", width="stretch", disabled=not run_approved):
+        if mode == "OpenAI":
+            st.session_state.live_runs_started += 1
         st.session_state.pipeline_result = None
         st.session_state.chat_transcript = []
         st.session_state.active_section = None

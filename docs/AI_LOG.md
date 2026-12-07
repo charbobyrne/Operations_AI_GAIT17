@@ -1,5 +1,16 @@
 # Operations AI assisted development log
 
+## 2026-12-07 - Token allowance confirmation
+
+- **Assistant or tool:** Claude Code (Claude Opus 5.5) development agent.
+- **Objective:** Requested by the developer: show token estimates and require confirmation of the token allowance before an OpenAI run.
+- **AI contribution:** Found from the error screenshot and the usage history that the second failed run used pre-fix code; implemented the confirmation box, the approval reset rules, a workspace test, and log entries; restarted the local server.
+- **Decisions influenced:** Approval applies to one run and resets on any change to the data selection; the run is blocked while the evidence exceeds the input limit.
+- **Files affected:** `ui/streamlit_app.py`, `tests/test_streamlit_app.py`, and both logs.
+- **Verification:** 60 automated tests, Ruff, and a browser check of the box in OpenAI mode without starting a run.
+- **Product OpenAI API usage:** None by the assistant. The developer's two earlier manual runs used about $0.004 in total.
+- **Human follow-up:** Approve and run one live test on the sample data.
+
 ## 2026-12-07 - Live-run output limit failure
 
 - **Assistant or tool:** Claude Code (Claude Opus 5.5) development agent.

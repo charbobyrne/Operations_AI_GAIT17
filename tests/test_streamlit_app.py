@@ -63,3 +63,30 @@ def test_cost_estimate_shown_before_running() -> None:
     assert len(estimate) == 1
     assert "An OpenAI run on this data should cost about" in estimate[0]
     assert app.session_state.pipeline_result is None
+
+
+def test_openai_run_requires_token_allowance_approval(monkeypatch) -> None:
+    from app.core.config import get_settings
+
+    monkeypatch.setenv("OPENAI_API_KEY", "test-key-not-used")
+    get_settings.cache_clear()
+    try:
+        app = AppTest.from_file(APP_PATH, default_timeout=10).run()
+        find_button(app, "Analysis workspace").click().run()
+        find_button(app, "Start workspace").click().run()
+        app.selectbox[2].select("OpenAI").run()
+
+        assert not app.exception
+        assert find_button(app, "Run analysis").disabled is True
+        approval = app.checkbox[0]
+        assert approval.label.startswith("I approve up to")
+        assert approval.value is False
+
+        approval.check().run()
+        assert find_button(app, "Run analysis").disabled is False
+
+        app.selectbox[1].select("minutes").run()
+        assert app.checkbox[0].value is False
+        assert find_button(app, "Run analysis").disabled is True
+    finally:
+        get_settings.cache_clear()

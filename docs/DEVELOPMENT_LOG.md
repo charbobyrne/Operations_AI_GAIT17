@@ -1,5 +1,26 @@
 # Operations AI development log
 
+## 2026-12-07 - Token allowance confirmation before OpenAI runs
+
+### Added
+
+- In OpenAI mode, the workspace shows a **Confirm token allowance** box with the expected tokens and cost, the per-call output limit, and the total allowance and maximum cost. **Run analysis** stays disabled until the user ticks the approval.
+- The approval applies to one run. It resets after each live run and whenever the dataset, column, or unit changes. Runs cannot be approved when the evidence exceeds the input limit.
+
+### Notes
+
+- A second manual live run failed in the Interpreter stage at 500 output tokens because the Streamlit server was still running code from before the output-limit fix. After a restart the workspace shows the 1,000-token limit ($0.015 maximum). Its Analyst call (1,382 input and 498 output tokens) is in the local usage history; the cut-off Interpreter call was not recorded by the old code.
+
+### Validation
+
+- `python -m pytest` (60 passed; new workspace test confirms Run is disabled until approval and that approval resets when the unit changes)
+- `python -m ruff check .`
+- Local browser check in OpenAI mode without running; no API calls.
+
+### Next work
+
+- Repeat the manual live run on the restarted workspace to confirm all three stages fit.
+
 ## 2026-12-07 - Output limit raised to 1,000 tokens; cut-off and failed replies handled
 
 ### Why the limit changed
