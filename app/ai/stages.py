@@ -47,46 +47,53 @@ the proposed interpretation is unsafe or materially unsupported.
 """.strip()
 
 
+ANALYST_INSTRUCTIONS = (
+    "You are the Data Analyst Agent. Produce AnalystReportV1. Every observation must "
+    "reference exact deterministic evidence fields and state whether it is safe for the "
+    "Interpreter to use. Assess data quality and candidate-fit diagnostics, but do not "
+    "diagnose bottlenecks or make operational recommendations. Use schema_version 1.0. "
+    + COMMON_RULES
+)
+
+INTERPRETER_INSTRUCTIONS = (
+    "You are the Interpreter and Simulation Input Agent. Produce InterpreterReportV1. "
+    "Every conclusion must cite one or more analyst observation IDs marked safe for "
+    "interpretation. Identify required operational inputs and unsupported questions. "
+    "Recommendations may collect missing inputs or prepare a supported next step, but "
+    "must not invent capacity, staffing, causality, or bottlenecks. Use schema_version 1.0. "
+    + COMMON_RULES
+)
+
+OUTPUT_INSTRUCTIONS = (
+    "You are the Output and Grounding Agent. Produce the FinalReportV1 contract. Check "
+    "every claim against an exact supplied field and attach EvidenceReference objects. "
+    "Recommendations must request supported next actions or missing inputs; do not invent "
+    "operational prescriptions. Remove unsupported claims and record them in grounding. "
+    "Use schema_version 1.0. Set run_status to blocked when grounding fails, otherwise use "
+    "needs_more_information whenever required inputs remain. A candidate fit is not proof. "
+    + COMMON_RULES
+)
+
+
 def run_ai_stages(
     evidence: EvidencePackage, client: AIClient
 ) -> tuple[AnalystReportV1, InterpreterReportV1, FinalReportV1]:
     analyst = client.generate(
         task="data_analyst",
-        instructions=(
-            "You are the Data Analyst Agent. Produce AnalystReportV1. Every observation must "
-            "reference exact deterministic evidence fields and state whether it is safe for the "
-            "Interpreter to use. Assess data quality and candidate-fit diagnostics, but do not "
-            "diagnose bottlenecks or make operational recommendations. Use schema_version 1.0. "
-            + COMMON_RULES
-        ),
+        instructions=ANALYST_INSTRUCTIONS,
         evidence=evidence,
         response_type=AnalystReportV1,
     )
     interpreter = client.generate(
         task="interpreter",
-        instructions=(
-            "You are the Interpreter and Simulation Input Agent. Produce InterpreterReportV1. "
-            "Every conclusion must cite one or more analyst observation IDs marked safe for "
-            "interpretation. Identify required operational inputs and unsupported questions. "
-            "Recommendations may collect missing inputs or prepare a supported next step, but "
-            "must not invent capacity, staffing, causality, or bottlenecks. Use schema_version 1.0. "
-            + COMMON_RULES
-        ),
+        instructions=INTERPRETER_INSTRUCTIONS,
         evidence=InterpretationContext(evidence=evidence, analyst=analyst),
         response_type=InterpreterReportV1,
     )
     validate_stage_lineage(analyst, interpreter)
     final_report = client.generate(
         task="output_grounding",
-        instructions=(
-            "You are the Output and Grounding Agent. Produce the FinalReportV1 contract. Check "
-            "every claim against an exact supplied field and attach EvidenceReference objects. "
-            "Recommendations must request supported next actions or missing inputs; do not invent "
-            "operational prescriptions. Remove unsupported claims and record them in grounding. "
-            "Use schema_version 1.0. Set run_status to blocked when grounding fails, otherwise use "
-            "needs_more_information whenever required inputs remain. A candidate fit is not proof. "
-            + COMMON_RULES
-        ),
+        instructions=OUTPUT_INSTRUCTIONS,
         evidence=CritiqueContext(evidence=evidence, analyst=analyst, interpreter=interpreter),
         response_type=FinalReportV1,
         critic=True,

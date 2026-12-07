@@ -1,5 +1,27 @@
 # Operations AI development log
 
+## 2026-12-04 - Pre-run API cost estimate and local usage history
+
+### Added
+
+- Added `app/ai/cost.py`, which estimates each stage's input and output tokens before a live run. It measures the exact payloads the client would send (evidence, instructions, and response schema), using Offline stage reports as stand-ins for the upstream model outputs. It also computes a hard maximum from the existing input-character and output-token limits.
+- Added `OPENAI_PRICE_INPUT_PER_MILLION` and `OPENAI_PRICE_OUTPUT_PER_MILLION` settings, used only for estimates. The defaults ($0.40 and $1.60 per million for gpt-4.1-mini) must be checked against current OpenAI pricing.
+- Each live run appends its estimate and actual token counts to the untracked `output/usage_history.jsonl`. Only token counts, model names, and timestamps are stored. Completed three-call runs calibrate later estimates (ratio bounded to 0.25–4×); partial runs are recorded but not used.
+- The workspace shows the expected and maximum cost before **Run analysis**, with a per-stage breakdown. The technical view shows the cost of a completed live run.
+- Moved stage instructions into constants so the estimate measures the same text the stages send.
+
+### Validation
+
+- `python -m pytest` (56 passed; 8 new cost tests, plus a workspace check that the estimate appears before running)
+- `python -m ruff check .`
+- Local Streamlit check: the sample data shows about $0.0045 expected and $0.012 maximum per OpenAI run.
+- No API calls. Call limits, retries, timeouts, and input/output bounds are unchanged.
+
+### Next work
+
+- Verify the default prices for the configured models.
+- Run one manually initiated live run to record the first calibration point.
+
 ## 2026-12-04 - Shared offline evaluation set and scorecard
 
 ### Added

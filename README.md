@@ -57,6 +57,12 @@ The first time Streamlit starts, it may ask for an email address. Leave it blank
 
    ![Opened category with full-size graphs and a close button](docs/screenshots/08-distribution-open.png)
 
+## Check the cost before an OpenAI run
+
+Below the run controls, the workspace estimates what an OpenAI run on the selected data would cost. It shows the expected cost and the maximum the safety limits allow. Estimating does not call any model. The AI stages receive only the computed summary, not the raw rows, so cost barely changes with file size.
+
+Prices come from `OPENAI_PRICE_INPUT_PER_MILLION` and `OPENAI_PRICE_OUTPUT_PER_MILLION` in `.env`. Check them against OpenAI's current pricing for your models. Each live run saves its token counts to the untracked `output/usage_history.jsonl`, and later estimates are calibrated from those runs.
+
 ## Check your work
 
 ```powershell

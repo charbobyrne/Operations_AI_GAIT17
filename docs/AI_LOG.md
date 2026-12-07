@@ -1,5 +1,16 @@
 # Operations AI assisted development log
 
+## 2026-12-04 - Pre-run API cost estimate
+
+- **Assistant or tool:** Claude Code (Claude Opus 5.5) development agent.
+- **Objective:** Let users see the expected and maximum API cost of a dataset before an OpenAI run, and improve the estimate from earlier runs.
+- **AI contribution:** Measured offline payload sizes, which showed that cost depends on the evidence summary rather than the row count. Implemented the estimator, price settings, local usage history with bounded calibration, the workspace display, tests, and documentation.
+- **Decisions influenced:** Estimate from the exact payloads with a character-based token heuristic instead of adding a tokenizer dependency; show a hard maximum derived from the existing safety limits; keep history local, untracked, and limited to token counts; calibrate only from completed runs.
+- **Files affected:** `app/ai/cost.py`, `app/ai/stages.py`, `app/core/config.py`, `app/orchestration/pipeline.py`, `ui/streamlit_app.py`, `.env.example`, `.gitignore`, tests, README, and both logs.
+- **Verification:** 56 automated tests, Ruff, and a local browser check of the estimate in Offline mode.
+- **Product OpenAI API usage:** None. Estimates make no model calls, and tests use fake usage records.
+- **Human follow-up:** Confirm the per-token prices for the configured models.
+
 ## 2026-12-04 - Shared evaluation set
 
 - **Assistant or tool:** Claude Code (Claude Opus 5.5) development agent.

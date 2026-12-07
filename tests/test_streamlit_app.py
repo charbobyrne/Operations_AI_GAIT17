@@ -51,3 +51,15 @@ def test_guided_offline_flow() -> None:
     find_button(app, "Run analysis").click().run()
     assert app.session_state.active_section is None
     assert app.session_state.chat_transcript == []
+
+
+def test_cost_estimate_shown_before_running() -> None:
+    app = AppTest.from_file(APP_PATH, default_timeout=10).run()
+    find_button(app, "Analysis workspace").click().run()
+    find_button(app, "Start workspace").click().run()
+
+    assert not app.exception
+    estimate = [item.value for item in app.markdown if "Estimated API cost" in item.value]
+    assert len(estimate) == 1
+    assert "An OpenAI run on this data should cost about" in estimate[0]
+    assert app.session_state.pipeline_result is None

@@ -18,7 +18,12 @@ from app.chat.models import ChatMessage
 from app.chat.service import ReportChatService
 from app.core.config import get_settings
 from app.data.csv_loader import CSVValidationError, candidate_numeric_columns, load_csv
-from app.orchestration.pipeline import run_pipeline
+from app.orchestration.pipeline import (
+    estimate_pipeline_cost,
+    record_pipeline_usage,
+    run_pipeline,
+    usage_cost_usd,
+)
 from ui.workspace import (
     conversation_topic,
     load_workspace_styles,
@@ -30,6 +35,51 @@ from ui.workspace import (
 
 SAMPLE_DATA = ROOT / "sample_data" / "call_center_calls.csv"
 CHART_COLORS = ["#38bdf8", "#a78bfa", "#34d399", "#fb7185", "#fbbf24"]
+
+
+def format_usd(value: float) -> str:
+    return f"${value:.4f}" if value < 0.01 else f"${value:.3f}"
+
+
+def render_cost_estimate(estimate, live: bool) -> None:
+    """Show the pre-run token and cost estimate; computing it calls no model."""
+
+    prefix = "This OpenAI run" if live else "An OpenAI run on this data"
+    basis = (
+        f"calibrated from {estimate.calibration_runs} earlier live run(s)"
+        if estimate.calibration_runs
+        else "not yet calibrated by earlier live runs"
+    )
+    st.markdown(
+        f"**Estimated API cost:** {prefix} should cost about "
+        f"**{format_usd(estimate.estimated_cost_usd)}** "
+        f"(~{estimate.estimated_input_tokens:,} input and "
+        f"~{estimate.estimated_output_tokens:,} output tokens), "
+        f"and at most **{format_usd(estimate.maximum_cost_usd)}** under the safety limits."
+    )
+    st.caption(
+        f"Estimate {basis}. Prices: ${estimate.price_input_per_million:.2f} input and "
+        f"${estimate.price_output_per_million:.2f} output per million tokens, from your settings. "
+        "Estimating does not call any model."
+    )
+    if estimate.exceeds_input_limit:
+        st.warning("This data's evidence exceeds the configured API input limit; a live run would stop.")
+    with st.expander("Estimate by stage", expanded=False):
+        st.dataframe(
+            pd.DataFrame(
+                {
+                    "Stage": stage.task,
+                    "Model": stage.model,
+                    "Input tokens": stage.estimated_input_tokens,
+                    "Output tokens": stage.estimated_output_tokens,
+                    "Max input": stage.maximum_input_tokens,
+                    "Max output": stage.maximum_output_tokens,
+                }
+                for stage in estimate.stages
+            ),
+            hide_index=True,
+            width="stretch",
+        )
 
 
 def render_data_quality_chart(evidence) -> None:
@@ -413,10 +463,19 @@ with st.expander("Analysis setup", expanded=st.session_state.pipeline_result is 
     else:
         st.caption("Offline mode runs the full deterministic pipeline without API credits.")
 
+    cost_estimate = None
+    try:
+        cost_estimate = estimate_pipeline_cost(data, column, unit, settings)
+    except (AnalysisError, ValueError):
+        st.caption("A cost estimate is unavailable until the selected column has valid durations.")
+    if cost_estimate is not None:
+        render_cost_estimate(cost_estimate, live=mode == "OpenAI")
+
     if st.button("Run analysis", type="primary", width="stretch"):
         st.session_state.pipeline_result = None
         st.session_state.chat_transcript = []
         st.session_state.active_section = None
+        ai_client = None
         try:
             with st.spinner("Validating data, fitting distributions, and preparing the report..."):
                 ai_client = OpenAIClient(settings) if mode == "OpenAI" else None
@@ -428,6 +487,12 @@ with st.expander("Analysis setup", expanded=st.session_state.pipeline_result is 
                 )
         except (AnalysisError, OpenAIError, RuntimeError, ValueError) as exc:
             st.error(f"Analysis failed: {exc}")
+        finally:
+            if ai_client is not None and cost_estimate is not None:
+                try:
+                    record_pipeline_usage(cost_estimate, ai_client.usage_records, settings)
+                except OSError as exc:
+                    st.warning(f"Token usage could not be saved to the local history: {exc}")
 
 result = st.session_state.pipeline_result
 if result is None:
@@ -695,6 +760,9 @@ with st.container(key="detail_technical", border=True):
                 width="stretch",
             )
             st.metric("Total tokens", sum(record.total_tokens for record in result.usage))
+            st.caption(
+                f"About ${usage_cost_usd(result.usage, settings):.4f} at the configured prices."
+            )
         else:
             st.info("Offline mode used no product API tokens.")
 
