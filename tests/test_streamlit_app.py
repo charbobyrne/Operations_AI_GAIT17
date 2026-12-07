@@ -136,3 +136,25 @@ def test_column_review_needs_approval_and_applies_suggestions(monkeypatch) -> No
         assert app.number_input[1].value == 30
     finally:
         get_settings.cache_clear()
+
+
+def test_quick_fill_sets_both_inputs_and_clears_them() -> None:
+    app = AppTest.from_file(APP_PATH, default_timeout=10).run()
+    find_button(app, "Analysis workspace").click().run()
+    find_button(app, "Start workspace").click().run()
+    preset = next(box for box in app.selectbox if box.label == "Quick fill")
+
+    preset.set_value("Example: 60 per hour, 5 resources").run()
+
+    assert not app.exception
+    assert app.session_state.arrival_rate_input == 60.0
+    assert app.session_state.resource_count_input == 5
+    assert next(box for box in app.selectbox if box.label == "Quick fill").value.startswith("Fill")
+
+    find_button(app, "Run analysis").click().run()
+    inputs = app.session_state.pipeline_result.evidence.operational_inputs
+    assert (inputs.arrival_rate_per_hour, inputs.resource_count) == (60.0, 5)
+
+    next(box for box in app.selectbox if box.label == "Quick fill").set_value("Clear both inputs").run()
+    assert app.session_state.arrival_rate_input is None
+    assert app.session_state.resource_count_input is None

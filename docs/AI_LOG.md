@@ -1,5 +1,16 @@
 # Operations AI assisted development log
 
+## 2026-12-07 - Repeated Critic cautions and input quick-fill
+
+- **Assistant or tool:** Claude Code (Claude Opus 5.5) development agent.
+- **Objective:** Stop the Critic's cautions from repeating caveats already in the report, and let testers fill the arrival rate and resource count without typing.
+- **AI contribution:** Reviewed the second live run. Added deterministic repeat detection against code-written caveats, a standing inputs caveat, a clearer Critic prompt, the quick-fill presets, a note on when to use the column review, and tests.
+- **Decisions influenced:** Repeats are removed by code, not by another model call. Presets fill editable fields instead of replacing them, so any real value can still be entered.
+- **Files affected:** `app/core/report_builder.py`, `app/ai/stages.py`, `ui/streamlit_app.py`, `tests/test_pipeline.py`, `tests/test_streamlit_app.py`, and both logs.
+- **Verification:** 121 automated tests and Ruff with fake clients only; Offline check in the browser preview.
+- **Product OpenAI API usage:** None by the assistant. The developer's manual run used about $0.0021 (two calls).
+- **Human follow-up:** One manual live run to confirm the warnings.
+
 ## 2026-12-07 - Live run review and cut-off text
 
 - **Assistant or tool:** Claude Code (Claude Opus 5.5) development agent.

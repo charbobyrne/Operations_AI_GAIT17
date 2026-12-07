@@ -12,8 +12,8 @@ from app.core.ai_contracts import (
     DraftConclusion,
     InterpreterDraftV1,
 )
-from app.core.models import AIUsageRecord
-from app.core.report_builder import computed_summary
+from app.core.models import AIUsageRecord, OperationalInputs
+from app.core.report_builder import INPUTS_CAVEAT, computed_summary, repeats_caveat
 from app.core.report_models import RecommendationPriority, RunStatus
 from app.orchestration.pipeline import run_pipeline
 
@@ -203,3 +203,48 @@ def test_text_cut_off_at_its_limit_is_ended_cleanly_and_reported() -> None:
     recommendation = result.final_report.recommendations[0].action
     assert recommendation.endswith("…") and "only the '" not in recommendation
     assert any("reached their length limit" in w for w in result.final_report.warnings)
+
+
+INPUTS = OperationalInputs(arrival_rate_per_hour=60, resource_count=5)
+
+# Real cautions from the 2026-12-07 live run; both restate caveats the report already shows.
+REPEATED_CAUTIONS = [
+    (
+        "The leading tested candidate distribution is selected by AIC but is not confirmed as "
+        "the true process distribution."
+    ),
+    (
+        "Offered utilization is calculated using user-supplied arrival rate and resource count, "
+        "not measured data."
+    ),
+]
+
+
+def test_critic_cautions_that_repeat_report_caveats_are_dropped() -> None:
+    review = CriticReviewV1(verdict="pass", cautions=REPEATED_CAUTIONS)
+
+    result = run_pipeline(
+        FRAME, "duration", "minutes", ai_client=FakeAIClient(review=review), inputs=INPUTS
+    )
+
+    warnings = result.final_report.warnings
+    assert not any(warning.startswith("Critic caution") for warning in warnings)
+    assert warnings.count(INPUTS_CAVEAT) == 1
+    assert result.critic_review.cautions == REPEATED_CAUTIONS
+
+
+def test_new_critic_caution_is_kept_alongside_the_inputs_caveat() -> None:
+    review = CriticReviewV1(
+        verdict="pass", cautions=["Handle times may differ by shift; the sample covers one week."]
+    )
+
+    result = run_pipeline(
+        FRAME, "duration", "minutes", ai_client=FakeAIClient(review=review), inputs=INPUTS
+    )
+
+    assert "Critic caution: Handle times may differ by shift" in " ".join(result.final_report.warnings)
+    assert INPUTS_CAVEAT in result.final_report.warnings
+
+
+def test_short_cautions_are_never_treated_as_repeats() -> None:
+    assert not repeats_caveat("Critic caution: not measured.", [INPUTS_CAVEAT])

@@ -124,6 +124,28 @@ def confirm_token_allowance(estimate, selection: tuple) -> bool:
         )
 
 
+CHOOSE_PRESET = "Fill with example values…"
+CLEAR_INPUTS = "Clear both inputs"
+# Example values only, for quick tests and demos; the report labels them user-supplied.
+INPUT_PRESETS: dict[str, tuple[float | None, int | None]] = {
+    "Example: 60 per hour, 5 resources": (60.0, 5),
+    "Example: 12 per hour, 2 resources": (12.0, 2),
+    "Example: 120 per hour, 10 resources": (120.0, 10),
+    CLEAR_INPUTS: (None, None),
+}
+
+
+def apply_input_preset() -> None:
+    """Selectbox callback: copy a preset into both fields, then reset the selectbox."""
+
+    choice = st.session_state.input_preset
+    if choice in INPUT_PRESETS:
+        rate, resources = INPUT_PRESETS[choice]
+        st.session_state.arrival_rate_input = rate
+        st.session_state.resource_count_input = resources
+    st.session_state.input_preset = CHOOSE_PRESET
+
+
 def apply_column_suggestions(review, suggestion, candidates: list[str]) -> None:
     """Button callback: copy AI 1 suggestions and computed estimates into the setup fields."""
 
@@ -140,6 +162,15 @@ def apply_column_suggestions(review, suggestion, candidates: list[str]) -> None:
 def render_column_review(data: pd.DataFrame, data_label: str, candidates: list[str]) -> None:
     """AI 1: an optional, separately approved call that suggests how to read the file."""
 
+    st.info(
+        "**When to use the AI column review:** for your own file when the column names are "
+        "unclear, you are not sure of the time unit, or you have no arrival rate or resource "
+        "count. It suggests the duration column and unit. If the file has timestamps or "
+        "resource IDs, the rate and resource count are then computed from those columns by "
+        "code, not by the AI. Skip it when the setup below is already right, for example "
+        "with the included sample.",
+        icon=":material/help:",
+    )
     with st.expander("Optional · AI column review (AI 1, one OpenAI call)", expanded=False):
         st.caption(
             "Sends column profiles and the first five rows, each cell cut to 40 characters, to "
@@ -489,6 +520,7 @@ for key, default in {
     "column_review_error": None,
     "arrival_rate_input": None,
     "resource_count_input": None,
+    "input_preset": CHOOSE_PRESET,
     "duration_unit": "seconds",
 }.items():
     if key not in st.session_state:
@@ -607,7 +639,14 @@ with st.expander("Analysis setup", expanded=st.session_state.pipeline_result is 
     if mode == "OpenAI":
         render_column_review(data, data_label, candidates)
 
-    rate_column, resource_column = st.columns(2)
+    preset_column, rate_column, resource_column = st.columns([1.2, 1, 1])
+    preset_column.selectbox(
+        "Quick fill",
+        [CHOOSE_PRESET, *INPUT_PRESETS],
+        key="input_preset",
+        on_change=apply_input_preset,
+        help="Fills both fields with example values. You can still edit them afterwards.",
+    )
     arrival_rate = rate_column.number_input(
         "Arrival rate (per hour, optional)",
         min_value=0.0,

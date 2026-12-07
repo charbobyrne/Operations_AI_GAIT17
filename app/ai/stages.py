@@ -67,7 +67,9 @@ CRITIC_INSTRUCTIONS = (
     "inputs, add an issue whose target_id is the conclusion_id, the action_id, or 'summary'. "
     "Use fix 'remove' for unsupported claims and 'caution' for supported claims that need a "
     "caveat. verdict: pass when there are no issues, revise when there are, and block only "
-    "when the whole explanation is unsafe. "
+    "when the whole explanation is unsafe. Add a caution only for a caveat the report does "
+    "not already carry: the report always states that the leading fit is a tested candidate, "
+    "not confirmation, and that supplied arrival rate and resources are not measured. "
     + COMMON_RULES
     + " "
     + describe_limits(CriticReviewV1)

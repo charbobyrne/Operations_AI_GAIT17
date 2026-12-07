@@ -12,6 +12,8 @@ corrections. No model is called here, and Offline mode uses the same functions w
 computed draft.
 """
 
+import re
+
 from app.analysis.operations import format_percent
 from app.core.ai_contracts import (
     CriticReviewV1,
@@ -49,6 +51,39 @@ UNSUPPORTED_QUESTIONS = [
     "Where is the bottleneck?",
     "How many resources are required?",
 ]
+
+
+INPUTS_CAVEAT = (
+    "Offered utilization uses the user-supplied arrival rate and resource count; neither is "
+    "measured from the duration data."
+)
+CRITIC_CAUTION_PREFIXES = ("Critic caution: ", "Critic caution on ")
+# A Critic caution is dropped when most of its content words already appear in one caveat
+# the report states in code. Words are compared by their first six letters.
+REPEAT_SHARE = 0.6
+MIN_REPEAT_WORDS = 3
+STEM_LENGTH = 6
+COMMON_WORDS = frozenset(
+    {"also", "been", "data", "does", "from", "have", "into", "only", "than", "that", "their"}
+    | {"them", "these", "they", "this", "those", "were", "which", "with"}
+)
+
+
+def _content_words(text: str) -> set[str]:
+    return {
+        word[:STEM_LENGTH]
+        for word in re.findall(r"[a-z]+", text.lower())
+        if len(word) >= 4 and word not in COMMON_WORDS
+    }
+
+
+def repeats_caveat(caution: str, caveats: list[str]) -> bool:
+    """True when the caution restates one of the caveats the report already shows."""
+
+    words = _content_words(caution.split(": ", 1)[-1])
+    if len(words) < MIN_REPEAT_WORDS:
+        return False
+    return any(len(words & _content_words(caveat)) >= REPEAT_SHARE * len(words) for caveat in caveats)
 
 
 def _ref(source: str, field_path: str, supports: str) -> EvidenceReference:
@@ -129,7 +164,7 @@ def build_analyst_report(evidence: EvidencePackage) -> AnalystReportV1:
                     f"Offered utilization is {format_percent(evidence.offered_utilization)} "
                     "with the supplied inputs."
                 ),
-                qualification="Arrival rate and resource count are user-supplied, not measured.",
+                qualification=INPUTS_CAVEAT,
                 evidence=[_ref("evidence", "offered_utilization", "Computed from supplied inputs.")],
             )
         )
@@ -164,7 +199,7 @@ def build_analyst_report(evidence: EvidencePackage) -> AnalystReportV1:
             "Operational conclusions require arrival and resource information."
             if evidence.operational_inputs.arrival_rate_per_hour is None
             or evidence.operational_inputs.resource_count is None
-            else "Arrival rate and resource count are user-supplied, not measured."
+            else INPUTS_CAVEAT
         ],
         missing_fields=list(evidence.missing_information)[:MAX_ITEMS],
         warnings=[],
@@ -397,6 +432,13 @@ def build_final_report(
     }
     fit = evidence.distribution_fits[0] if evidence.distribution_fits else None
     missing = list(evidence.missing_information)[:MAX_ITEMS]
+    standing = [INPUTS_CAVEAT] if evidence.offered_utilization is not None else []
+    shown_caveats = [*standing, _fit_qualification(evidence)]
+    warnings = standing + [
+        warning
+        for warning in warnings
+        if not (warning.startswith(CRITIC_CAUTION_PREFIXES) and repeats_caveat(warning, shown_caveats))
+    ]
     return FinalReportV1(
         run_status=RunStatus.NEEDS_MORE_INFORMATION if missing else RunStatus.READY_FOR_SIMULATION_INPUT,
         executive_summary=interpreter.summary,

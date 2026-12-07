@@ -1,5 +1,32 @@
 # Operations AI development log
 
+## 2026-12-07 - Repeated Critic cautions dropped; quick-fill for arrival rate and resources
+
+### Live run result
+
+- A second manual run on the call-center sample (60 per hour, 5 resources) completed both calls: 3,493 input and 417 output tokens, about $0.0021. Both actions were complete sentences of 82 and 74 characters, so the field limits in the prompt worked.
+- The Critic passed the report but added two cautions that repeated what the report already said: the fit is a tested candidate, and the inputs are user-supplied.
+
+### Changed
+
+- When inputs are supplied, the report now always shows one code-written caveat: "Offered utilization uses the user-supplied arrival rate and resource count; neither is measured from the duration data." The Analyst observation uses the same text.
+- `repeats_caveat` drops a Critic caution when at least 60% of its content words (at least three, compared by their first six letters) appear in a caveat the report already shows. Those caveats are the inputs caveat and the candidate-fit qualification. Cautions with new content are kept. The full Critic reply is still shown in technical details.
+- The Critic prompt says which caveats the report always carries and asks for cautions only when they add something.
+- Setup has a "Quick fill" box with example values (60/5, 12/2, 120/10) and "Clear both inputs". The number fields stay editable. Their +/- buttons do nothing while a field is empty (Streamlit behavior); the presets avoid retyping values for every test.
+- In OpenAI mode, a note above the optional AI column review explains when to use it (unclear columns or unit, or no known rate or resources) and when to skip it.
+
+### Validation
+
+- `python -m pytest` (121 passed; new tests use the two real cautions from the live run) and `python -m ruff check .`. No API calls.
+
+### Confirmed live
+
+- A third manual run (60 per hour, 5 resources): 3,580 input and 418 output tokens, about $0.0021. The Critic still returned the two repeated cautions despite the prompt, and code dropped both. The report showed one warning (the inputs caveat). Both actions were complete (96 and 97 characters).
+
+### Next work
+
+- The summary said the data "mostly fits" lognormal; deterministic grounding does not yet flag that wording.
+
 ## 2026-12-07 - First live run of the realigned stages; cut-off text fixed
 
 ### Live run result
