@@ -12,6 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from app.ai.client import OpenAIClient
+from app.analysis.columns import estimate_inputs_from_columns
 from app.analysis.statistics import AnalysisError
 from app.chat.client import DockerModelRunnerClient
 from app.chat.models import ChatMessage
@@ -20,8 +21,10 @@ from app.core.config import get_settings
 from app.core.models import OperationalInputs
 from app.data.csv_loader import CSVValidationError, candidate_numeric_columns, load_csv
 from app.orchestration.pipeline import (
+    estimate_column_review,
     estimate_pipeline_cost,
     record_pipeline_usage,
+    review_columns,
     run_pipeline,
     usage_cost_usd,
 )
@@ -36,6 +39,7 @@ from ui.workspace import (
 
 SAMPLE_DATA = ROOT / "sample_data" / "call_center_calls.csv"
 CHART_COLORS = ["#38bdf8", "#a78bfa", "#34d399", "#fb7185", "#fbbf24"]
+UNITS = ["seconds", "minutes", "hours"]
 
 
 def format_usd(value: float) -> str:
@@ -91,7 +95,10 @@ def confirm_token_allowance(estimate, selection: tuple) -> bool:
     """
 
     calls = len(estimate.stages)
-    per_call_output = estimate.stages[0].maximum_output_tokens if estimate.stages else 0
+    limits = ", ".join(
+        f"{stage.task.replace('_', ' ')} up to {stage.maximum_output_tokens:,}"
+        for stage in estimate.stages
+    )
     with st.container(border=True):
         st.markdown("**Confirm token allowance for this OpenAI run**")
         st.markdown(
@@ -99,12 +106,12 @@ def confirm_token_allowance(estimate, selection: tuple) -> bool:
             f"~{estimate.estimated_output_tokens:,} output = "
             f"~{estimate.estimated_input_tokens + estimate.estimated_output_tokens:,} tokens "
             f"(about {format_usd(estimate.estimated_cost_usd)})\n"
-            f"- **Allowance:** {calls} calls, each limited to {per_call_output:,} output tokens. "
+            f"- **Allowance:** {calls} calls ({limits} output tokens). "
             f"Up to ~{estimate.maximum_input_tokens:,} input + "
             f"{estimate.maximum_output_tokens:,} output tokens in total "
             f"(at most {format_usd(estimate.maximum_cost_usd)})\n"
-            "- A stage that reaches its limit stops the run. Nothing is retried, and the tokens "
-            "already used are still recorded."
+            "- Nothing is retried. If a stage fails, the report shows the explanation written by "
+            "code, and the tokens already used are still recorded."
         )
         if estimate.exceeds_input_limit:
             st.error("This data exceeds the input limit, so the run cannot be approved.")
@@ -115,6 +122,105 @@ def confirm_token_allowance(estimate, selection: tuple) -> bool:
             f"tokens (at most {format_usd(estimate.maximum_cost_usd)}) for one run",
             key=approval_key,
         )
+
+
+def apply_column_suggestions(review, suggestion, candidates: list[str]) -> None:
+    """Button callback: copy AI 1 suggestions and computed estimates into the setup fields."""
+
+    if review.duration_column in candidates:
+        st.session_state.duration_column = review.duration_column
+    if review.duration_unit in UNITS:
+        st.session_state.duration_unit = review.duration_unit
+    if suggestion.arrival_rate_per_hour:
+        st.session_state.arrival_rate_input = float(suggestion.arrival_rate_per_hour)
+    if suggestion.resource_count:
+        st.session_state.resource_count_input = int(suggestion.resource_count)
+
+
+def render_column_review(data: pd.DataFrame, data_label: str, candidates: list[str]) -> None:
+    """AI 1: an optional, separately approved call that suggests how to read the file."""
+
+    with st.expander("Optional · AI column review (AI 1, one OpenAI call)", expanded=False):
+        st.caption(
+            "Sends column profiles and the first five rows, each cell cut to 40 characters, to "
+            "OpenAI. It suggests the duration column and unit, plus timestamp and resource "
+            "columns. Nothing changes until you apply the suggestions."
+        )
+        note = st.text_input("Anything the AI should know (optional)", max_chars=500, key="column_note")
+        estimate = estimate_column_review(data, settings, note)
+        st.markdown(
+            f"About **{format_usd(estimate.estimated_cost_usd)}**, at most "
+            f"**{format_usd(estimate.maximum_cost_usd)}** "
+            f"({estimate.maximum_input_tokens + estimate.maximum_output_tokens:,} tokens)."
+        )
+        approval_key = (
+            f"approve_columns_{hash((data_label, len(data)))}_"
+            f"{st.session_state.column_reviews_started}"
+        )
+        approved = st.checkbox(
+            "I approve one OpenAI call for the column review",
+            key=approval_key,
+            disabled=estimate.exceeds_input_limit,
+        )
+        if st.button("Review columns with AI", disabled=not approved, width="stretch"):
+            st.session_state.column_reviews_started += 1
+            st.session_state.column_review_error = None
+            client = OpenAIClient(settings)
+            try:
+                with st.spinner("Reviewing columns..."):
+                    review, dropped = review_columns(data, client, note)
+                st.session_state.column_review = {
+                    "label": data_label,
+                    "rows": len(data),
+                    "review": review,
+                    "dropped": dropped,
+                    "usage": list(client.usage_records),
+                }
+            except (OpenAIError, RuntimeError, ValueError) as exc:
+                st.session_state.column_review = None
+                used = sum(record.total_tokens for record in client.usage_records)
+                st.session_state.column_review_error = (
+                    f"Column review failed: {exc} Tokens used: {used:,}."
+                )
+            st.rerun()
+
+        if st.session_state.column_review_error:
+            st.error(st.session_state.column_review_error)
+        stored = st.session_state.column_review
+        if not stored or stored["label"] != data_label or stored["rows"] != len(data):
+            return
+        review = stored["review"]
+        suggestion = estimate_inputs_from_columns(
+            data, review.arrival_time_column, review.resource_id_column
+        )
+        used = sum(record.total_tokens for record in stored["usage"])
+        st.markdown(
+            f"- **Duration column:** {review.duration_column or 'none found'} "
+            f"({review.duration_unit})\n"
+            f"- **Arrival timestamps:** {review.arrival_time_column or 'none found'}\n"
+            f"- **Resource IDs:** {review.resource_id_column or 'none found'}"
+        )
+        for note_text in suggestion.notes:
+            st.caption(note_text)
+        for dropped in stored["dropped"]:
+            st.warning(f"Ignored a suggestion: {dropped}.")
+        if review.column_meanings:
+            st.dataframe(
+                pd.DataFrame(item.model_dump() for item in review.column_meanings),
+                hide_index=True,
+                width="stretch",
+            )
+        for flag in review.quality_flags:
+            st.warning(flag)
+        for question in review.questions_for_user:
+            st.info(f"Please confirm: {question}")
+        st.button(
+            "Apply suggestions",
+            on_click=apply_column_suggestions,
+            args=(review, suggestion, candidates),
+            width="stretch",
+        )
+        st.caption(f"Review used {used:,} tokens. Suggestions are provisional; check them first.")
 
 
 def render_data_quality_chart(evidence) -> None:
@@ -378,6 +484,12 @@ for key, default in {
     "chat_pinned": False,
     "live_runs_started": 0,
     "run_messages": [],
+    "column_reviews_started": 0,
+    "column_review": None,
+    "column_review_error": None,
+    "arrival_rate_input": None,
+    "resource_count_input": None,
+    "duration_unit": "seconds",
 }.items():
     if key not in st.session_state:
         st.session_state[key] = default
@@ -483,27 +595,32 @@ with st.expander("Analysis setup", expanded=st.session_state.pipeline_result is 
         st.error("No column contains numeric values that can be analyzed.")
         st.stop()
 
-    default_column = candidates.index("handle_seconds") if "handle_seconds" in candidates else 0
+    if st.session_state.get("duration_column") not in candidates:
+        st.session_state.duration_column = (
+            "handle_seconds" if "handle_seconds" in candidates else candidates[0]
+        )
     control_left, control_middle, control_right = st.columns([2, 1, 1])
-    column = control_left.selectbox("Duration column", candidates, index=default_column)
-    unit = control_middle.selectbox("Unit", ["seconds", "minutes", "hours"])
+    column = control_left.selectbox("Duration column", candidates, key="duration_column")
+    unit = control_middle.selectbox("Unit", UNITS, key="duration_unit")
     available_modes = ["Offline"] + (["OpenAI"] if settings.openai_api_key else [])
     mode = control_right.selectbox("Pipeline mode", available_modes)
+    if mode == "OpenAI":
+        render_column_review(data, data_label, candidates)
 
     rate_column, resource_column = st.columns(2)
     arrival_rate = rate_column.number_input(
         "Arrival rate (per hour, optional)",
         min_value=0.0,
-        value=None,
         step=1.0,
+        key="arrival_rate_input",
         help="Average number of new jobs per hour. Leave blank if unknown.",
     )
     resource_count = resource_column.number_input(
         "Number of resources (optional)",
         min_value=1,
         max_value=10_000,
-        value=None,
         step=1,
+        key="resource_count_input",
         help="People or machines working in parallel. Leave blank if unknown.",
     )
     operational_inputs = OperationalInputs(
@@ -520,7 +637,8 @@ with st.expander("Analysis setup", expanded=st.session_state.pipeline_result is 
 
     if mode == "OpenAI":
         st.caption(
-            "Live mode makes exactly three bounded calls: analyst, interpreter, and output grounding."
+            "Live mode makes two bounded calls: the Interpreter (AI 2) and the Critic (AI 3). "
+            "The optional AI column review (AI 1) is one more, separately approved call."
         )
     else:
         st.caption("Offline mode runs the full deterministic pipeline without API credits.")
@@ -558,6 +676,19 @@ with st.expander("Analysis setup", expanded=st.session_state.pipeline_result is 
                     ai_client=ai_client,
                     inputs=operational_inputs,
                 )
+            result_now = st.session_state.pipeline_result
+            if result_now.ai_fallback:
+                withheld = (
+                    f"AI text was withheld ({result_now.ai_fallback}). The report shows the "
+                    "explanation written by code; status, statistics, and fit are unaffected."
+                )
+                messages.append(("warning", withheld))
+            if result_now.usage:
+                used = sum(record.total_tokens for record in result_now.usage)
+                spent = format_usd(usage_cost_usd(result_now.usage, settings))
+                messages.append(
+                    ("info", f"Tokens used: {used:,} in {len(result_now.usage)} call(s), about {spent}.")
+                )
         except (AnalysisError, OpenAIError, RuntimeError, ValueError) as exc:
             messages.append(("error", f"Analysis failed: {exc}"))
             if ai_client is not None and ai_client.usage_records:
@@ -569,7 +700,13 @@ with st.expander("Analysis setup", expanded=st.session_state.pipeline_result is 
         finally:
             if ai_client is not None and cost_estimate is not None:
                 try:
-                    record_pipeline_usage(cost_estimate, ai_client.usage_records, settings)
+                    finished = st.session_state.pipeline_result
+                    record_pipeline_usage(
+                        cost_estimate,
+                        ai_client.usage_records,
+                        settings,
+                        completed=finished is not None and finished.ai_completed,
+                    )
                 except OSError as exc:
                     messages.append(
                         ("warning", f"Token usage could not be saved to the local history: {exc}")
@@ -631,7 +768,7 @@ with row_two[0]:
                  chart=lambda: render_data_quality_chart(evidence))
 with row_two[1]:
     preview_card("agents", "Agent review", "Review required" if blocked else "Reports available",
-                 "Analyst → Interpreter → Output and grounding",
+                 "Analyst → Interpreter → Critic",
                  "Read each stage's findings and limitations.", result)
 with row_two[2]:
     preview_card("technical", "Technical details", f"Schema {report.schema_version}",
@@ -754,6 +891,13 @@ with st.container(key="detail_agents", border=True):
             st.write(stage.summary)
             for warning in stage.warnings:
                 st.warning(warning)
+    if result.critic_review is not None:
+        with st.container(border=True):
+            st.markdown(f"#### Critic (AI 3) verdict: {result.critic_review.verdict}")
+            for issue in result.critic_review.issues:
+                st.markdown(f"- **{issue.fix}** `{issue.target_id}`: {issue.problem}")
+            if not result.critic_review.issues:
+                st.caption("The Critic found nothing to remove or qualify.")
 
 with st.container(key="chat_dock"):
     st.markdown("**✦ Report assistant**")
@@ -849,6 +993,9 @@ with st.container(key="detail_technical", border=True):
             st.json(result.analyst_report.model_dump())
         with st.expander("InterpreterReportV1"):
             st.json(result.interpreter_report.model_dump())
+        if result.critic_review is not None:
+            with st.expander("CriticReviewV1"):
+                st.json(result.critic_review.model_dump())
     with technical_right:
         st.markdown("#### API usage")
         if result.usage:

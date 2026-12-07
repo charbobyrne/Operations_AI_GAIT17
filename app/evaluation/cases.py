@@ -33,6 +33,7 @@ class ExpectedExclusions(EvaluationModel):
     blank: int = 0
     non_numeric: int = 0
     non_positive: int = 0
+    non_finite: int = 0
 
 
 class DatasetCase(EvaluationModel):

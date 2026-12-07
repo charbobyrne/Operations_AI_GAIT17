@@ -1,14 +1,26 @@
-"""Deterministic use of user-supplied queue inputs.
+"""Deterministic use of user-supplied queue inputs and the simulation-readiness rule.
 
 The arrival rate and resource count come from the user, not from the duration data. With both,
 offered utilization is arrival rate x mean service time / resources: the average share of
-resource time the work would demand. No model is called here.
+resource time the work would demand. Readiness for simulation input is decided here, by fixed
+rules, never by a model.
 """
 
+from app.analysis.distributions import MIN_FIT_SAMPLE
 from app.analysis.statistics import AnalysisError
 from app.core.models import EvidencePackage, OperationalInputs
 
 UNITS_PER_HOUR = {"seconds": 3600.0, "minutes": 60.0, "hours": 1.0}
+MAX_READY_EXCLUDED_PERCENT = 20.0
+IMPLAUSIBLE_UTILIZATION = 3.0
+
+
+def format_percent(value: float) -> str:
+    """Percent text that never hides a small non-zero value as 0.0%."""
+
+    if 0 < value < 0.001:
+        return "<0.1%"
+    return f"{value:.1%}"
 
 
 def missing_operational_inputs(inputs: OperationalInputs) -> list[str]:
@@ -28,7 +40,7 @@ def offered_utilization(mean_duration: float, unit: str, inputs: OperationalInpu
     if unit not in UNITS_PER_HOUR:
         raise AnalysisError(f"Unit '{unit}' cannot be converted to hours.")
     mean_hours = mean_duration / UNITS_PER_HOUR[unit]
-    return round(inputs.arrival_rate_per_hour * mean_hours / inputs.resource_count, 4)
+    return round(inputs.arrival_rate_per_hour * mean_hours / inputs.resource_count, 6)
 
 
 def apply_operational_inputs(
@@ -48,7 +60,8 @@ def apply_operational_inputs(
         facts.append(f"The user supplied {inputs.resource_count} parallel resource(s).")
     if utilization is not None:
         facts.append(
-            f"Offered utilization is {utilization:.1%} (arrival rate x mean duration / resources)."
+            f"Offered utilization is {format_percent(utilization)} "
+            "(arrival rate x mean duration / resources)."
         )
         if utilization >= 1:
             facts.append(
@@ -62,4 +75,38 @@ def apply_operational_inputs(
             "offered_utilization": utilization,
             "known_facts": facts,
         }
+    )
+
+
+def readiness_blockers(evidence: EvidencePackage) -> list[str]:
+    """Data conditions that prevent a simulation input, beyond missing operational inputs."""
+
+    blockers = []
+    if evidence.row_count_valid < MIN_FIT_SAMPLE:
+        blockers.append(
+            f"at least {MIN_FIT_SAMPLE} valid durations (only {evidence.row_count_valid} available)"
+        )
+    elif not evidence.distribution_fits:
+        blockers.append("a fitted service-time distribution (none could be fitted)")
+    if evidence.excluded_percent > MAX_READY_EXCLUDED_PERCENT:
+        blockers.append(
+            f"a review of the {evidence.excluded_percent:g}% of rows excluded by validation"
+        )
+    utilization = evidence.offered_utilization
+    if utilization is not None and utilization > IMPLAUSIBLE_UTILIZATION:
+        blockers.append(
+            f"confirmation of the duration unit and inputs (offered utilization of "
+            f"{format_percent(utilization)} is implausibly high)"
+        )
+    return blockers
+
+
+def assess_readiness(evidence: EvidencePackage) -> EvidencePackage:
+    """Add readiness blockers to the missing information; any entry prevents a ready status."""
+
+    blockers = readiness_blockers(evidence)
+    if not blockers:
+        return evidence
+    return evidence.model_copy(
+        update={"missing_information": list(evidence.missing_information) + blockers}
     )

@@ -1,5 +1,6 @@
 from pydantic import BaseModel, Field
 
+from app.core.ai_contracts import CriticReviewV1
 from app.core.report_models import EvidenceStrength, FinalReportV1
 from app.core.stage_models import AnalystReportV1, InterpreterReportV1
 
@@ -8,10 +9,11 @@ class ExclusionSummary(BaseModel):
     blank: int = 0
     non_numeric: int = 0
     non_positive: int = 0
+    non_finite: int = 0
 
     @property
     def total(self) -> int:
-        return self.blank + self.non_numeric + self.non_positive
+        return self.blank + self.non_numeric + self.non_positive + self.non_finite
 
 
 class DescriptiveStatistics(BaseModel):
@@ -94,6 +96,7 @@ class EvidencePackage(BaseModel):
     missing_information: list[str] = Field(default_factory=lambda: ["arrival rate", "number of resources"])
     operational_inputs: OperationalInputs = Field(default_factory=OperationalInputs)
     offered_utilization: float | None = None
+    outlier_count: int = 0
 
 
 class AIStageResult(BaseModel):
@@ -123,3 +126,10 @@ class PipelineResult(BaseModel):
     final_report: FinalReportV1
     ai_enabled: bool = False
     usage: list[AIUsageRecord] = Field(default_factory=list)
+    critic_review: CriticReviewV1 | None = None
+    # Why AI text was withheld and replaced by the computed explanation, if it was.
+    ai_fallback: str | None = None
+
+    @property
+    def ai_completed(self) -> bool:
+        return self.ai_enabled and self.ai_fallback is None

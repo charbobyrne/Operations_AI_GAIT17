@@ -1,5 +1,7 @@
 # Final report contract
 
+> **Updated 2026-12-07:** the stages were realigned with the proposal. Models now write small drafts and code builds these reports. See [AI_STAGES.md](AI_STAGES.md); where this page disagrees, AI_STAGES.md is current.
+
 `FinalReportV1` is the shared output contract for the Output and Grounding Agent. It is the only report shape the UI, exports, evaluations, and future API clients should treat as canonical.
 
 ## Why it is structured this way
@@ -9,7 +11,7 @@
 - Every finding, recommendation, and graph caption carries a typed evidence reference.
 - Grounding status and run status are validated together.
 - Offline and OpenAI modes produce exactly the same report shape.
-- The third model call composes and grounds the report, so the existing three-call safety ceiling is unchanged.
+- Code composes the report. The Critic (AI 3) only lists corrections, and deterministic grounding runs last.
 
 The implementation is in `app/core/report_models.py`. Deterministic evidence remains in `EvidencePackage`; the report references that evidence but never replaces it.
 

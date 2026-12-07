@@ -65,6 +65,10 @@ def test_cost_estimate_shown_before_running() -> None:
     assert app.session_state.pipeline_result is None
 
 
+def run_approval(app):
+    return next(box for box in app.checkbox if box.label.startswith("I approve up to"))
+
+
 def test_openai_run_requires_token_allowance_approval(monkeypatch) -> None:
     from app.core.config import get_settings
 
@@ -78,15 +82,57 @@ def test_openai_run_requires_token_allowance_approval(monkeypatch) -> None:
 
         assert not app.exception
         assert find_button(app, "Run analysis").disabled is True
-        approval = app.checkbox[0]
-        assert approval.label.startswith("I approve up to")
+        approval = run_approval(app)
         assert approval.value is False
 
         approval.check().run()
         assert find_button(app, "Run analysis").disabled is False
 
         app.selectbox[1].select("minutes").run()
-        assert app.checkbox[0].value is False
+        assert run_approval(app).value is False
         assert find_button(app, "Run analysis").disabled is True
+    finally:
+        get_settings.cache_clear()
+
+
+def test_column_review_needs_approval_and_applies_suggestions(monkeypatch) -> None:
+    from app.core.ai_contracts import ColumnReviewV1
+    from app.core.config import get_settings
+    from app.orchestration import pipeline
+
+    calls = []
+
+    def fake_review(frame, client, note=""):
+        calls.append(note)
+        return (
+            ColumnReviewV1(
+                duration_column="wait_seconds",
+                duration_unit="seconds",
+                arrival_time_column="started_at",
+                resource_id_column="agent_id",
+            ),
+            [],
+        )
+
+    monkeypatch.setenv("OPENAI_API_KEY", "test-key-not-used")
+    monkeypatch.setattr(pipeline, "review_columns", fake_review)
+    get_settings.cache_clear()
+    try:
+        app = AppTest.from_file(APP_PATH, default_timeout=10).run()
+        find_button(app, "Analysis workspace").click().run()
+        find_button(app, "Start workspace").click().run()
+        app.selectbox[2].select("OpenAI").run()
+
+        assert find_button(app, "Review columns with AI").disabled is True
+        next(box for box in app.checkbox if "column review" in box.label).check().run()
+        find_button(app, "Review columns with AI").click().run()
+        assert calls == [""]
+
+        find_button(app, "Apply suggestions").click().run()
+
+        assert not app.exception
+        assert app.selectbox[0].value == "wait_seconds"
+        assert app.number_input[0].value > 0
+        assert app.number_input[1].value == 30
     finally:
         get_settings.cache_clear()

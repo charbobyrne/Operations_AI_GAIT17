@@ -63,7 +63,9 @@ def test_unsupported_finding_is_removed_and_recorded(offline_result: PipelineRes
 
     enforced = enforce(offline_result, tampered)
 
-    assert [f.finding_id for f in enforced.key_findings] == ["duration_summary"]
+    assert [f.finding_id for f in enforced.key_findings] == [
+        f.finding_id for f in report.key_findings
+    ]
     assert any("invented_bottleneck" in claim for claim in enforced.grounding.removed_unsupported_claims)
     assert enforced.grounding.passed
     assert any("removed or corrected 1 unsupported" in warning for warning in enforced.warnings)
@@ -77,7 +79,8 @@ def test_unsupported_recommendation_and_caption_are_removed(offline_result: Pipe
     enforced = enforce(offline_result, FinalReportV1.model_validate(data))
 
     assert enforced.recommendations == []
-    assert [c.graph_id for c in enforced.graph_captions] == ["data_quality"]
+    kept = [c.graph_id for c in offline_result.final_report.graph_captions[1:]]
+    assert [c.graph_id for c in enforced.graph_captions] == kept
     assert len(enforced.grounding.removed_unsupported_claims) == 2
 
 

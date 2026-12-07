@@ -53,7 +53,7 @@ def main() -> int:
     client = None if args.offline else OpenAIClient(settings)
 
     print(f"Analyzing {len(frame)} rows from {args.input.name}...")
-    print("Running deterministic demo stages..." if args.offline else "Calling three OpenAI stages...")
+    print("Running deterministic demo stages..." if args.offline else "Calling the Interpreter and Critic OpenAI stages...")
     result = run_pipeline(frame, args.column, args.unit, ai_client=client)
 
     args.output.parent.mkdir(parents=True, exist_ok=True)

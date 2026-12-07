@@ -39,7 +39,7 @@ def frame() -> pd.DataFrame:
     return pd.read_csv(ROOT / "evaluation" / "datasets" / "clean_lognormal.csv")
 
 
-def usage(input_tokens: int, output_tokens: int, calls: int = 3) -> list[AIUsageRecord]:
+def usage(input_tokens: int, output_tokens: int, calls: int = 2) -> list[AIUsageRecord]:
     return [
         AIUsageRecord(
             task=f"stage_{index}",
@@ -57,24 +57,20 @@ def test_token_cost_uses_configured_prices(settings: Settings) -> None:
     assert usage_cost_usd(usage(3_000, 300), settings) == pytest.approx(0.0042)
 
 
-def test_estimate_covers_three_stages_within_limits(
+def test_estimate_covers_interpreter_and_critic_within_limits(
     settings: Settings, frame: pd.DataFrame, tmp_path: Path
 ) -> None:
     estimate = estimate_pipeline_cost(frame, "duration", "minutes", settings, tmp_path / "h.jsonl")
 
-    assert [stage.task for stage in estimate.stages] == [
-        "data_analyst",
-        "interpreter",
-        "output_grounding",
-    ]
+    assert [stage.task for stage in estimate.stages] == ["interpreter", "critic"]
     assert estimate.calibration_runs == 0
     assert 0 < estimate.estimated_input_tokens <= estimate.maximum_input_tokens
     assert 0 < estimate.estimated_output_tokens <= estimate.maximum_output_tokens
-    assert estimate.maximum_output_tokens == 3 * settings.openai_max_output_tokens
+    assert all(
+        stage.maximum_output_tokens <= settings.openai_max_output_tokens for stage in estimate.stages
+    )
     assert 0 < estimate.estimated_cost_usd < estimate.maximum_cost_usd
     assert not estimate.exceeds_input_limit
-    later_stages_see_more = [stage.payload_characters for stage in estimate.stages]
-    assert later_stages_see_more == sorted(later_stages_see_more)
 
 
 def test_estimate_depends_on_summary_not_row_count(
@@ -98,7 +94,9 @@ def test_recorded_runs_calibrate_later_estimates(
     raw_input = sum(stage.estimated_input_tokens for stage in first.stages)
     raw_output = sum(stage.estimated_output_tokens for stage in first.stages)
 
-    entry = record_pipeline_usage(first, usage(raw_input * 3 // 2, raw_output), settings, history)
+    entry = record_pipeline_usage(
+        first, usage(raw_input * 3 // 2, raw_output), settings, history, completed=True
+    )
     second = estimate_pipeline_cost(frame, "duration", "minutes", settings, history)
 
     assert entry is not None and entry.completed
@@ -127,6 +125,10 @@ def test_history_stores_token_counts_only(
         "actual_output_tokens",
         "actual_cost_usd",
         "stage_latency_seconds",
+        "pipeline_version",
+        "stage_tasks",
+        "stage_input_tokens",
+        "stage_output_tokens",
     }
     assert "duration" not in json.dumps(stored)
 
@@ -138,10 +140,11 @@ def test_offline_and_partial_runs_do_not_calibrate(
     estimate = estimate_pipeline_cost(frame, "duration", "minutes", settings, history)
 
     assert record_pipeline_usage(estimate, [], settings, history) is None
-    record_pipeline_usage(estimate, usage(9_000, 900, calls=1), settings, history)
+    record_pipeline_usage(estimate, usage(9_000, 900, calls=1), settings, history, completed=True)
+    record_pipeline_usage(estimate, usage(9_000, 900), settings, history, completed=False)
 
     entries = load_usage_history(history)
-    assert len(entries) == 1 and not entries[0].completed
+    assert len(entries) == 2 and not any(entry.completed for entry in entries)
     assert calibration_ratios(entries) == (1.0, 1.0, 0)
 
 
@@ -156,6 +159,7 @@ def test_calibration_ratio_is_bounded() -> None:
         actual_input_tokens=100_000,
         actual_output_tokens=1,
         actual_cost_usd=0.0,
+        pipeline_version="2",
     )
 
     input_ratio, output_ratio, runs = calibration_ratios([entry])
@@ -172,3 +176,19 @@ def test_corrupt_history_lines_are_skipped(tmp_path: Path) -> None:
     history.write_text("not json\n{}\n", encoding="utf-8")
 
     assert load_usage_history(history) == []
+
+
+def test_runs_of_the_old_pipeline_do_not_calibrate() -> None:
+    entry = UsageHistoryEntry(
+        recorded_at="2026-12-07T00:00:00+00:00",
+        models=["fake-model"],
+        calls=3,
+        completed=True,
+        estimated_input_tokens=100,
+        estimated_output_tokens=100,
+        actual_input_tokens=300,
+        actual_output_tokens=300,
+        actual_cost_usd=0.0,
+    )
+
+    assert calibration_ratios([entry]) == (1.0, 1.0, 0)

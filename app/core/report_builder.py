@@ -1,0 +1,454 @@
+"""Code-built reports.
+
+Everything that can be decided from computed evidence is decided here:
+- the Analyst observations;
+- the run status;
+- data quality and the candidate-fit conclusion;
+- missing inputs and graph captions.
+
+Models only write the small drafts defined in `app.core.ai_contracts`. This module turns a draft
+into the versioned reports, removes content that cites unknown items, and applies the Critic's
+corrections. No model is called here, and Offline mode uses the same functions with a
+computed draft.
+"""
+
+from app.analysis.operations import format_percent
+from app.core.ai_contracts import (
+    CriticReviewV1,
+    DraftAction,
+    DraftConclusion,
+    InterpreterDraftV1,
+)
+from app.core.lineage import validate_stage_lineage
+from app.core.models import EvidencePackage
+from app.core.report_models import (
+    CandidateFitConclusion,
+    DataQualityConclusion,
+    EvidenceReference,
+    FinalReportV1,
+    GraphCaption,
+    GroundingDecision,
+    RecommendationPriority,
+    ReportRecommendation,
+    RunStatus,
+    SupportedFinding,
+)
+from app.core.stage_models import (
+    AnalysisStatus,
+    AnalystDistributionAssessment,
+    AnalystObservation,
+    AnalystReportV1,
+    InterpretationStatus,
+    InterpreterConclusion,
+    InterpreterNextAction,
+    InterpreterReportV1,
+)
+
+MAX_ITEMS = 20
+UNSUPPORTED_QUESTIONS = [
+    "Where is the bottleneck?",
+    "How many resources are required?",
+]
+
+
+def _ref(source: str, field_path: str, supports: str) -> EvidenceReference:
+    return EvidenceReference(source=source, field_path=field_path, supports=supports)
+
+
+def _fit_qualification(evidence: EvidencePackage) -> str:
+    if not evidence.distribution_fits:
+        return "No reliable distribution ranking was produced for this sample."
+    return (
+        f"{evidence.distribution_fits[0].label} is the leading tested candidate "
+        f"({evidence.leading_fit_support.value} support), not proof of the process distribution. "
+        f"{evidence.leading_fit_support_reason}"
+    )[:500]
+
+
+def build_analyst_report(evidence: EvidencePackage) -> AnalystReportV1:
+    """Observations the Interpreter may cite, all stated from computed evidence."""
+
+    stats = evidence.statistics
+    observations = [
+        AnalystObservation(
+            observation_id="duration_summary",
+            category="descriptive",
+            statement=(
+                f"Mean duration {stats.mean:.4g} {evidence.unit}, median {stats.median:.4g}, "
+                f"standard deviation {stats.standard_deviation:.4g}."
+            ),
+            evidence=[_ref("evidence", "statistics", "Computed duration statistics.")],
+        ),
+        AnalystObservation(
+            observation_id="data_quality",
+            category="data_quality",
+            statement=(
+                f"{evidence.row_count_valid} of {evidence.row_count_original} rows were valid; "
+                f"{evidence.excluded_percent:g}% were excluded by validation rules."
+            ),
+            evidence=[
+                _ref("evidence", "exclusions", "Exclusion counts by reason."),
+                _ref("evidence", "excluded_percent", "Excluded share of rows."),
+            ],
+        ),
+    ]
+    if evidence.distribution_fits:
+        observations.append(
+            AnalystObservation(
+                observation_id="leading_candidate",
+                category="distribution",
+                statement=(
+                    f"{evidence.distribution_fits[0].label} ranks first among "
+                    f"{len(evidence.distribution_fits)} tested candidates by AIC."
+                ),
+                qualification=evidence.leading_fit_support_reason[:400],
+                evidence=[
+                    _ref("evidence", "distribution_fits[0]", "Top-ranked candidate."),
+                    _ref("evidence", "leading_fit_support", "Computed support level."),
+                ],
+            )
+        )
+    if evidence.outlier_count:
+        observations.append(
+            AnalystObservation(
+                observation_id="outliers",
+                category="data_quality",
+                statement=(
+                    f"{evidence.outlier_count} valid durations lie outside the box-plot fences."
+                ),
+                qualification="The mean, and anything derived from it, is sensitive to them.",
+                evidence=[_ref("evidence", "outlier_count", "Count of outlying durations.")],
+            )
+        )
+    if evidence.offered_utilization is not None:
+        observations.append(
+            AnalystObservation(
+                observation_id="offered_utilization",
+                category="descriptive",
+                statement=(
+                    f"Offered utilization is {format_percent(evidence.offered_utilization)} "
+                    "with the supplied inputs."
+                ),
+                qualification="Arrival rate and resource count are user-supplied, not measured.",
+                evidence=[_ref("evidence", "offered_utilization", "Computed from supplied inputs.")],
+            )
+        )
+    if evidence.missing_information:
+        observations.append(
+            AnalystObservation(
+                observation_id="simulation_readiness",
+                category="limitation",
+                statement=(
+                    "Not ready for simulation input; still needed: "
+                    + "; ".join(evidence.missing_information)
+                )[:500],
+                qualification="Service durations alone do not establish capacity or bottlenecks.",
+                evidence=[_ref("evidence", "missing_information", "Inputs still required.")],
+            )
+        )
+    fit = evidence.distribution_fits[0] if evidence.distribution_fits else None
+    return AnalystReportV1(
+        analysis_status=AnalysisStatus.READY,
+        data_quality_summary=(
+            f"Validated {evidence.row_count_valid} of {evidence.row_count_original} rows "
+            f"from '{evidence.column}'."
+        )[:600],
+        supported_observations=observations,
+        distribution_assessment=AnalystDistributionAssessment(
+            selected_candidate=fit.label if fit else None,
+            evidence_strength=evidence.leading_fit_support,
+            qualification=_fit_qualification(evidence),
+            evidence=[_ref("evidence", "distribution_fits[0]", "Top-ranked candidate.")] if fit else [],
+        ),
+        limitations=[
+            "Operational conclusions require arrival and resource information."
+            if evidence.operational_inputs.arrival_rate_per_hour is None
+            or evidence.operational_inputs.resource_count is None
+            else "Arrival rate and resource count are user-supplied, not measured."
+        ],
+        missing_fields=list(evidence.missing_information)[:MAX_ITEMS],
+        warnings=[],
+    )
+
+
+def computed_summary(evidence: EvidencePackage) -> str:
+    """A plain summary written by code; used Offline and whenever AI text is withheld."""
+
+    parts = [f"The mean observed duration is {evidence.statistics.mean:.4g} {evidence.unit}."]
+    if evidence.distribution_fits:
+        parts.append(
+            f"{evidence.distribution_fits[0].label} is the leading tested candidate, "
+            "not a confirmed distribution."
+        )
+    else:
+        parts.append("No reliable distribution ranking was produced for this sample.")
+    if evidence.offered_utilization is not None:
+        parts.append(
+            f"With the supplied inputs, offered utilization is "
+            f"{format_percent(evidence.offered_utilization)}"
+            + ("; the queue would grow without limit." if evidence.offered_utilization >= 1 else ".")
+        )
+    if evidence.missing_information:
+        parts.append("No bottleneck or capacity conclusion can be made yet.")
+    return " ".join(parts)[:400]
+
+
+def computed_interpreter_draft(evidence: EvidencePackage) -> InterpreterDraftV1:
+    """The draft used Offline and as the fallback when an AI stage fails or is withheld."""
+
+    if evidence.missing_information:
+        conclusion = DraftConclusion(
+            conclusion_id="not_ready_for_simulation",
+            statement="Capacity and bottlenecks cannot be determined until the listed items are resolved.",
+            source_observation_ids=["simulation_readiness"],
+        )
+        action = DraftAction(
+            action_id="resolve_missing_items",
+            priority=RecommendationPriority.HIGH,
+            action="Resolve the items listed as still needed before simulation.",
+            rationale="They are required before simulation or capacity conclusions are supported.",
+            source_conclusion_ids=[conclusion.conclusion_id],
+        )
+    else:
+        conclusion = DraftConclusion(
+            conclusion_id="ready_with_supplied_inputs",
+            statement=(
+                "The computed fit and the supplied inputs are enough to specify a simulation input."
+            ),
+            source_observation_ids=["offered_utilization"],
+        )
+        action = DraftAction(
+            action_id="confirm_simulation_inputs",
+            priority=RecommendationPriority.HIGH,
+            action="Confirm the supplied arrival rate and resource count before simulation.",
+            rationale="They are user-supplied and drive every capacity result.",
+            source_conclusion_ids=[conclusion.conclusion_id],
+        )
+    return InterpreterDraftV1(
+        summary=computed_summary(evidence),
+        conclusions=[conclusion],
+        next_actions=[action],
+    )
+
+
+def build_interpreter_report(
+    evidence: EvidencePackage,
+    analyst: AnalystReportV1,
+    draft: InterpreterDraftV1,
+) -> tuple[InterpreterReportV1, list[str]]:
+    """Turn a draft into InterpreterReportV1, removing items that cite unknown sources."""
+
+    positions = {
+        observation.observation_id: index
+        for index, observation in enumerate(analyst.supported_observations)
+        if observation.safe_for_interpretation
+    }
+    removed: list[str] = []
+    conclusions = []
+    for item in draft.conclusions:
+        unknown = [source for source in item.source_observation_ids if source not in positions]
+        if unknown:
+            removed.append(
+                f"Conclusion '{item.conclusion_id}' cited unknown observation(s): {', '.join(unknown)}."
+            )
+            continue
+        conclusions.append(
+            InterpreterConclusion(
+                conclusion_id=item.conclusion_id,
+                statement=item.statement,
+                source_observation_ids=item.source_observation_ids,
+                evidence=[
+                    _ref(
+                        "analyst",
+                        f"supported_observations[{positions[source]}]",
+                        "Cited analyst observation.",
+                    )
+                    for source in item.source_observation_ids
+                ],
+            )
+        )
+    kept = {conclusion.conclusion_id for conclusion in conclusions}
+    actions = []
+    for item in draft.next_actions:
+        unknown = [source for source in item.source_conclusion_ids if source not in kept]
+        if unknown:
+            removed.append(
+                f"Action '{item.action_id}' cited unknown or removed conclusion(s): {', '.join(unknown)}."
+            )
+            continue
+        actions.append(
+            InterpreterNextAction(
+                action_id=item.action_id,
+                priority=item.priority,
+                action=item.action,
+                rationale=item.rationale,
+                source_conclusion_ids=item.source_conclusion_ids,
+            )
+        )
+    missing = list(evidence.missing_information)[:MAX_ITEMS]
+    report = InterpreterReportV1(
+        interpretation_status=(
+            InterpretationStatus.NEEDS_MORE_INFORMATION if missing else InterpretationStatus.READY
+        ),
+        summary=draft.summary,
+        conclusions=conclusions,
+        required_operational_inputs=missing,
+        assumptions=list(draft.assumptions),
+        unsupported_questions=UNSUPPORTED_QUESTIONS,
+        recommended_next_actions=actions,
+    )
+    validate_stage_lineage(analyst, report)
+    return report, removed
+
+
+def apply_critic_review(
+    evidence: EvidencePackage,
+    analyst: AnalystReportV1,
+    interpreter: InterpreterReportV1,
+    review: CriticReviewV1,
+) -> tuple[InterpreterReportV1, list[str], list[str]]:
+    """Apply the Critic's removals and cautions. Returns the report, removals, and warnings."""
+
+    removals = {issue.target_id for issue in review.issues if issue.fix == "remove"}
+    removed = [
+        f"Critic removed '{issue.target_id}': {issue.problem}"
+        for issue in review.issues
+        if issue.fix == "remove"
+    ]
+    warnings = [
+        f"Critic caution on '{issue.target_id}': {issue.problem}"
+        for issue in review.issues
+        if issue.fix == "caution"
+    ] + [f"Critic caution: {caution}" for caution in review.cautions]
+
+    draft = InterpreterDraftV1(
+        summary=computed_summary(evidence) if "summary" in removals else interpreter.summary,
+        conclusions=[
+            DraftConclusion(
+                conclusion_id=item.conclusion_id,
+                statement=item.statement,
+                source_observation_ids=item.source_observation_ids,
+            )
+            for item in interpreter.conclusions
+            if item.conclusion_id not in removals
+        ],
+        next_actions=[
+            DraftAction(
+                action_id=item.action_id,
+                priority=item.priority,
+                action=item.action,
+                rationale=item.rationale,
+                source_conclusion_ids=item.source_conclusion_ids,
+            )
+            for item in interpreter.recommended_next_actions
+            if item.action_id not in removals
+        ],
+        assumptions=list(interpreter.assumptions),
+    )
+    revised, dropped = build_interpreter_report(evidence, analyst, draft)
+    return revised, removed + dropped, warnings
+
+
+def _graph_captions(evidence: EvidencePackage) -> list[GraphCaption]:
+    fits_ref = (
+        _ref("evidence", "distribution_fits", "Ranked candidate fits.")
+        if evidence.distribution_fits
+        else _ref("evidence", "statistics", "Computed duration statistics.")
+    )
+    return [
+        GraphCaption(
+            graph_id="data_quality",
+            caption=(
+                f"Valid and excluded rows: {evidence.row_count_valid} of "
+                f"{evidence.row_count_original} rows were usable."
+            ),
+            evidence=[_ref("evidence", "row_count_valid", "Valid-row count.")],
+        ),
+        GraphCaption(
+            graph_id="distribution_density",
+            caption="Candidate density curves overlaid on the histogram of observed durations.",
+            evidence=[fits_ref],
+        ),
+        GraphCaption(
+            graph_id="cumulative_fit",
+            caption="The empirical cumulative curve compared with each candidate's cumulative curve.",
+            evidence=[fits_ref],
+        ),
+        GraphCaption(
+            graph_id="box_plot",
+            caption=(
+                f"Spread of durations; {evidence.outlier_count} value(s) fall outside the fences."
+            ),
+            evidence=[_ref("evidence", "outlier_count", "Count of outlying durations.")],
+        ),
+    ]
+
+
+def build_final_report(
+    evidence: EvidencePackage,
+    interpreter: InterpreterReportV1,
+    removed: list[str],
+    warnings: list[str],
+) -> FinalReportV1:
+    """Assemble FinalReportV1; only the summary, findings, and recommendations are AI-written."""
+
+    conclusion_positions = {
+        item.conclusion_id: index for index, item in enumerate(interpreter.conclusions)
+    }
+    fit = evidence.distribution_fits[0] if evidence.distribution_fits else None
+    missing = list(evidence.missing_information)[:MAX_ITEMS]
+    return FinalReportV1(
+        run_status=RunStatus.NEEDS_MORE_INFORMATION if missing else RunStatus.READY_FOR_SIMULATION_INPUT,
+        executive_summary=interpreter.summary,
+        data_quality=DataQualityConclusion(
+            usable_for_descriptive_analysis=evidence.row_count_valid > 0,
+            summary=(
+                f"{evidence.row_count_valid} of {evidence.row_count_original} rows were valid "
+                f"for descriptive analysis ({evidence.excluded_percent:g}% excluded)."
+            ),
+            evidence=[_ref("evidence", "row_count_valid", "Valid-row count.")],
+        ),
+        key_findings=[
+            SupportedFinding(
+                finding_id=item.conclusion_id,
+                statement=item.statement,
+                evidence=item.evidence[:8],
+            )
+            for item in interpreter.conclusions
+        ],
+        candidate_fit=CandidateFitConclusion(
+            selected_candidate=fit.label if fit else None,
+            evidence_strength=evidence.leading_fit_support,
+            qualification=_fit_qualification(evidence),
+            evidence=[_ref("evidence", "distribution_fits[0]", "Top-ranked candidate.")] if fit else [],
+        ),
+        assumptions=list(interpreter.assumptions)[:MAX_ITEMS],
+        missing_information=missing,
+        warnings=warnings[:MAX_ITEMS],
+        recommendations=[
+            ReportRecommendation(
+                recommendation_id=item.action_id,
+                priority=item.priority,
+                action=item.action,
+                rationale=item.rationale,
+                evidence=[
+                    _ref(
+                        "interpreter",
+                        f"conclusions[{conclusion_positions[source]}]",
+                        "Interpreter conclusion behind this action.",
+                    )
+                    for source in item.source_conclusion_ids
+                ][:8],
+            )
+            for item in interpreter.recommended_next_actions
+        ],
+        graph_captions=_graph_captions(evidence),
+        grounding=GroundingDecision(
+            passed=True,
+            summary=(
+                "Status, data quality, fit, missing inputs, and captions were computed. "
+                "AI-written text was checked by the Critic and by deterministic grounding."
+            ),
+            removed_unsupported_claims=removed[:MAX_ITEMS],
+        ),
+    )

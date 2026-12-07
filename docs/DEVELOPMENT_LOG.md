@@ -1,5 +1,74 @@
 # Operations AI development log
 
+## 2026-12-07 - AI stages realigned with the proposal; reports built by code
+
+### Why
+
+- The audit (`docs/AUDIT_2026-12-07.md`) found the AI output contracts were unbounded relative to the 1,000-token cap. The third stage rewrote the whole report, and the implemented stages had drifted from the proposal's Data Analyst, Interpreter, and Critic roles.
+
+### Changed
+
+- **AI contracts:** each model now writes a small contract (`app/core/ai_contracts.py`):
+  - AI 1 `ColumnReviewV1` (optional, before analysis);
+  - AI 2 `InterpreterDraftV1`;
+  - AI 3 `CriticReviewV1`.
+  The worst-case reply sizes are about 760, 955, and 451 tokens against the 1,000-token cap; `app/ai/output_budget.py` computes them and a test enforces them.
+- **Code-built reports:** `app/core/report_builder.py` builds `AnalystReportV1`, `InterpreterReportV1`, and `FinalReportV1`. Status, data quality, fit, missing inputs, captions, and the grounding record are computed. The Critic's `remove` and `caution` decisions are applied by code. Items citing unknown observations are removed, not fatal.
+- **Calls per run:** a live analysis makes two calls (Interpreter and Critic). The optional column review is a third, separately approved call. It suggests the duration column and unit plus timestamp and resource columns; code then computes an arrival rate and a resource count from the data (`app/analysis/columns.py`), and the user applies them.
+- **Fallback:** any AI stage failure, cut-off, or Critic `block` shows the code-written explanation with a warning instead of ending the run (`PipelineResult.ai_fallback`).
+- **Readiness:** `ready_for_simulation_input` now also requires at least 30 valid durations, a fitted distribution, at most 20% of rows excluded, and offered utilization no higher than 300%.
+- **Data handling:**
+  - infinite values are excluded and counted (`non_finite`), not fatal;
+  - outliers are counted in the evidence;
+  - small utilization never shows as 0.0%.
+- **Cost tracking:**
+  - only fully successful runs count as completed;
+  - usage history stores per-stage tokens and a pipeline version, and only current-version runs calibrate;
+  - payloads are sent as compact JSON;
+  - the maximum cost uses the contracts' worst-case sizes.
+- **Estimated cost on the call-center sample:** about $0.0025 per run (at most $0.0084), or about $0.0037 with the column review. The last measured run of the former design cost $0.0071.
+- Removed the status-correction prompt hooks; status is now set by code.
+- Added `docs/AI_STAGES.md` and updated the architecture, contract docs, and README.
+
+### Validation
+
+- `python -m pytest` (112 passed). New tests cover:
+  - contract size bounds and readiness rules;
+  - infinite values and outliers;
+  - column profiling and derived inputs;
+  - Critic removal, caution, and block;
+  - fallback on interpreter or critic failure;
+  - removal of unknown citations;
+  - the column-review approval in the UI.
+- `python -m ruff check .`
+- Checked in the running app: the column-review panel and both cost estimates in OpenAI mode, without calling the API, and an Offline run reaching ready status with 72.5% utilization.
+- No API calls.
+
+### Next work
+
+- One manually initiated live run, with and without the column review, to confirm reply sizes and calibrate the estimate.
+- Run the two-call and three-call comparison on the evaluation set for the written report.
+
+## 2026-12-07 - Architecture audit after a second cut-off live run
+
+### Summary
+
+- A live run with arrival rate and resources failed when the Output stage exceeded the 1,000-token output cap (10,800 tokens, about $0.0071).
+- Added [AUDIT_2026-12-07.md](AUDIT_2026-12-07.md). Root cause: the AI output schemas allow replies 10–20 times longer than the cap, and the Output stage restates content the code already computes.
+- The audit also found:
+  - readiness is granted with no fitted distribution or with a weak fit;
+  - outliers and implausible inputs are not flagged;
+  - a single infinite value rejects a column;
+  - failed runs are recorded as completed in the usage history.
+
+### Validation
+
+- `python -m pytest` (88 passed) and `python -m ruff check .`; the deterministic pipeline was run on 12 unusual datasets. No API calls.
+
+### Next work
+
+- Choose two or three AI calls, then implement the plan in the audit: bounded contracts, a deterministic report shell, graceful failure, and cost-tracking and data fixes.
+
 ## 2026-12-07 - Optional arrival rate and resource inputs
 
 ### Why

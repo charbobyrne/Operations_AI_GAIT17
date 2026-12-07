@@ -1,12 +1,14 @@
 from pathlib import Path
 
 import pandas as pd
+from openai import OpenAIError
 
-from app.ai.client import AIClient
+from app.ai.client import AIClient, AIOutputError
 from app.ai.cost import (
     CostEstimate,
     UsageHistoryEntry,
     append_usage_history,
+    estimate_column_review_cost,
     estimate_run_cost,
     load_usage_history,
     token_cost,
@@ -14,17 +16,51 @@ from app.ai.cost import (
 from app.ai.stages import (
     build_legacy_critic,
     build_legacy_stage_views,
-    run_ai_stages,
-    run_placeholder_stages,
+    run_column_review,
+    run_critic,
+    run_interpreter,
 )
+from app.analysis.columns import keep_known_columns, profile_columns
 from app.analysis.distributions import build_distribution_analysis
-from app.analysis.operations import apply_operational_inputs
+from app.analysis.operations import apply_operational_inputs, assess_readiness
 from app.analysis.statistics import analyze_duration_column
+from app.core.ai_contracts import ColumnReviewV1
 from app.core.config import Settings
 from app.core.grounding import enforce_final_report_grounding
-from app.core.models import AIUsageRecord, OperationalInputs, PipelineResult
+from app.core.models import (
+    AIUsageRecord,
+    EvidencePackage,
+    OperationalInputs,
+    PipelineResult,
+    VisualizationData,
+)
+from app.core.report_builder import (
+    apply_critic_review,
+    build_analyst_report,
+    build_final_report,
+    build_interpreter_report,
+    computed_interpreter_draft,
+)
 
 USAGE_HISTORY_PATH = Path(__file__).resolve().parents[2] / "output" / "usage_history.jsonl"
+
+# A failed AI stage never stops the run: the computed explanation is shown instead.
+AI_STAGE_FAILURES = (AIOutputError, OpenAIError, RuntimeError, ValueError)
+MAX_FALLBACK_REASON = 300
+
+
+def build_evidence(
+    frame: pd.DataFrame,
+    column: str,
+    unit: str,
+    inputs: OperationalInputs | None = None,
+) -> tuple[EvidencePackage, VisualizationData]:
+    """All deterministic analysis: statistics, fits, supplied inputs, and readiness."""
+
+    evidence = analyze_duration_column(frame, column, unit)
+    evidence, visualizations = build_distribution_analysis(frame, column, evidence)
+    evidence = apply_operational_inputs(evidence, inputs)
+    return assess_readiness(evidence), visualizations
 
 
 def run_pipeline(
@@ -34,15 +70,44 @@ def run_pipeline(
     ai_client: AIClient | None = None,
     inputs: OperationalInputs | None = None,
 ) -> PipelineResult:
-    evidence = analyze_duration_column(frame, column, unit)
-    evidence, visualizations = build_distribution_analysis(frame, column, evidence)
-    evidence = apply_operational_inputs(evidence, inputs)
+    evidence, visualizations = build_evidence(frame, column, unit, inputs)
+    analyst_report = build_analyst_report(evidence)
+    interpreter_report, removed = build_interpreter_report(
+        evidence, analyst_report, computed_interpreter_draft(evidence)
+    )
+    warnings: list[str] = []
+    review = None
+    fallback = None
+
     if ai_client is None:
-        analyst_report, interpreter_report, final_report = run_placeholder_stages(evidence)
-        usage = []
+        warnings.append("Offline mode: the explanation was written by code; no AI stage ran.")
     else:
-        analyst_report, interpreter_report, final_report = run_ai_stages(evidence, ai_client)
-        usage = ai_client.usage_records
+        try:
+            draft = run_interpreter(evidence, analyst_report, ai_client)
+            ai_interpreter, ai_removed = build_interpreter_report(evidence, analyst_report, draft)
+            review = run_critic(evidence, ai_interpreter, ai_client)
+        except AI_STAGE_FAILURES as error:
+            fallback = str(error)[:MAX_FALLBACK_REASON]
+            warnings.append(
+                f"AI text was withheld because a stage failed ({fallback}). "
+                "The explanation shown was written by code."
+            )
+        else:
+            if review.verdict == "block":
+                fallback = "The Critic judged the AI explanation unsafe."
+                removed = [f"Critic blocked the explanation: {issue.problem}" for issue in review.issues]
+                warnings.append(
+                    "The Critic judged the AI explanation unsafe, so it was withheld. "
+                    "The explanation shown was written by code."
+                )
+            else:
+                interpreter_report, critic_removed, critic_warnings = apply_critic_review(
+                    evidence, analyst_report, ai_interpreter, review
+                )
+                removed = ai_removed + critic_removed
+                warnings += critic_warnings
+
+    final_report = build_final_report(evidence, interpreter_report, removed, warnings)
     final_report = enforce_final_report_grounding(
         final_report, evidence, analyst_report, interpreter_report
     )
@@ -58,8 +123,25 @@ def run_pipeline(
         interpreter_report=interpreter_report,
         final_report=final_report,
         ai_enabled=ai_client is not None,
-        usage=usage,
+        usage=list(ai_client.usage_records) if ai_client is not None else [],
+        critic_review=review,
+        ai_fallback=fallback,
     )
+
+
+def review_columns(
+    frame: pd.DataFrame, client: AIClient, user_note: str = ""
+) -> tuple[ColumnReviewV1, list[str]]:
+    """AI 1: one bounded call that suggests column roles; unknown column names are dropped."""
+
+    review = run_column_review(profile_columns(frame, user_note), client)
+    return keep_known_columns(review, frame)
+
+
+def estimate_column_review(frame: pd.DataFrame, settings: Settings, user_note: str = "") -> CostEstimate:
+    """Estimate the optional AI 1 call without calling any model."""
+
+    return estimate_column_review_cost(profile_columns(frame, user_note), settings)
 
 
 def estimate_pipeline_cost(
@@ -72,13 +154,8 @@ def estimate_pipeline_cost(
 ) -> CostEstimate:
     """Estimate a live run's tokens and cost without calling any model."""
 
-    evidence = analyze_duration_column(frame, column, unit)
-    evidence, _ = build_distribution_analysis(frame, column, evidence)
-    evidence = apply_operational_inputs(evidence, inputs)
-    analyst, interpreter, final_report = run_placeholder_stages(evidence)
-    return estimate_run_cost(
-        evidence, analyst, interpreter, final_report, settings, load_usage_history(history_path)
-    )
+    evidence, _ = build_evidence(frame, column, unit, inputs)
+    return estimate_run_cost(evidence, settings, load_usage_history(history_path))
 
 
 def record_pipeline_usage(
@@ -86,12 +163,16 @@ def record_pipeline_usage(
     usage: list[AIUsageRecord],
     settings: Settings,
     history_path: Path = USAGE_HISTORY_PATH,
+    completed: bool = False,
 ) -> UsageHistoryEntry | None:
-    """Append a live run's actual token usage to the local, untracked history."""
+    """Append a live run's actual token usage to the local, untracked history.
+
+    `completed` must be true only when every AI stage succeeded; only such runs calibrate.
+    """
 
     if not usage:
         return None
-    return append_usage_history(history_path, estimate, usage, settings)
+    return append_usage_history(history_path, estimate, usage, settings, completed=completed)
 
 
 def usage_cost_usd(usage: list[AIUsageRecord], settings: Settings) -> float:

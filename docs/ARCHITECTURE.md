@@ -38,12 +38,18 @@ OpenAI-compatible endpoint. The chat context contains typed reports and evidence
 Responses must validate as `ChatAnswer`, and every citation path is resolved deterministically
 before display. See [LOCAL_REPORT_CHAT.md](LOCAL_REPORT_CHAT.md) for setup and safety controls.
 
+## AI stages
+
+The three AI stages follow the revised proposal: an optional AI 1 column review before analysis,
+AI 2 Interpreter, and AI 3 Critic. Each writes a small bounded contract
+(`app/core/ai_contracts.py`), and code builds every report (`app/core/report_builder.py`). A failed
+stage falls back to the code-written explanation. See [AI_STAGES.md](AI_STAGES.md).
+
 ## Final output contract
 
 `PipelineResult.final_report` is the canonical consumer-facing output and uses the strict,
-versioned `FinalReportV1` schema. The third bounded model call is the Output and Grounding Agent;
-it composes the report and performs the final grounding decision without increasing the API-call
-ceiling. Offline mode produces the same contract. See [FINAL_REPORT_CONTRACT.md](FINAL_REPORT_CONTRACT.md)
+versioned `FinalReportV1` schema. Code composes it from computed evidence, the Interpreter's draft,
+and the Critic's corrections; deterministic grounding makes the final decision. Offline mode produces the same contract. See [FINAL_REPORT_CONTRACT.md](FINAL_REPORT_CONTRACT.md)
 for ownership, evidence-reference, compatibility, and versioning rules.
 
 ## Upstream agent contracts

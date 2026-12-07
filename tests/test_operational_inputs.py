@@ -9,7 +9,7 @@ from app.core.models import OperationalInputs
 from app.core.report_models import RunStatus
 from app.orchestration.pipeline import estimate_pipeline_cost, run_pipeline
 
-FRAME = pd.DataFrame({"duration": [4.0, 5.0, 6.0, 5.0, 5.0]})  # mean 5 minutes
+FRAME = pd.DataFrame({"duration": [4.0, 5.0, 6.0, 5.0, 5.0] * 8})  # mean 5 minutes, n=40
 
 
 def test_missing_inputs_are_listed_until_both_are_supplied() -> None:

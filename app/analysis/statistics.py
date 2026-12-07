@@ -1,5 +1,6 @@
 import math
 
+import numpy as np
 import pandas as pd
 
 from app.core.models import DescriptiveStatistics, EvidencePackage, ExclusionSummary
@@ -17,8 +18,9 @@ def analyze_duration_column(frame: pd.DataFrame, column: str, unit: str = "minut
     numeric = pd.to_numeric(source, errors="coerce")
     blank_mask = source.isna() | source.astype(str).str.strip().eq("")
     non_numeric_mask = numeric.isna() & ~blank_mask
-    non_positive_mask = numeric.notna() & numeric.le(0)
-    valid = numeric[numeric.gt(0)].astype(float)
+    non_finite_mask = numeric.notna() & ~np.isfinite(numeric.astype(float))
+    non_positive_mask = numeric.notna() & ~non_finite_mask & numeric.le(0)
+    valid = numeric[numeric.gt(0) & ~non_finite_mask].astype(float)
 
     if valid.empty:
         raise AnalysisError("The selected column has no positive numeric values.")
@@ -38,6 +40,7 @@ def analyze_duration_column(frame: pd.DataFrame, column: str, unit: str = "minut
         blank=int(blank_mask.sum()),
         non_numeric=int(non_numeric_mask.sum()),
         non_positive=int(non_positive_mask.sum()),
+        non_finite=int(non_finite_mask.sum()),
     )
     return EvidencePackage(
         column=column,

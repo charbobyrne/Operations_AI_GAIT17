@@ -79,7 +79,7 @@ class OpenAIClient:
                 f"{self.settings.openai_max_calls_per_run} calls."
             )
 
-        payload = evidence.model_dump_json(indent=2)
+        payload = evidence.model_dump_json()
         if len(payload) > self.settings.openai_max_input_characters:
             raise ValueError(
                 "Evidence payload is too large for the configured API safety limit "

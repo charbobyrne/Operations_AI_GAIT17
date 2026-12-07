@@ -1,5 +1,36 @@
 # Operations AI assisted development log
 
+## 2026-12-07 - Stage realignment
+
+- **Assistant or tool:** Claude Code (Claude Opus 5.5) development agent.
+- **Objective:** Fix the root causes found in the architecture audit by realigning the AI stages with the revised proposal.
+- **AI contribution:** Designed and implemented:
+  - the bounded AI contracts and the worst-case size check;
+  - the code-built reports;
+  - the Interpreter and Critic stages, the optional column review, and data-derived inputs;
+  - the fallback, readiness rules, cost-tracking fixes, UI changes, tests, and documentation.
+- **Decisions influenced:** The developer chose to realign with the proposal. The assistant proposed making the column review optional, so a user picks two or three calls. Status and readiness stay in code; a failed stage falls back to computed text instead of ending the run.
+- **Files affected:**
+  - `app/core/ai_contracts.py`, `app/core/report_builder.py`, `app/core/models.py`;
+  - `app/ai/stages.py`, `app/ai/cost.py`, `app/ai/output_budget.py`, `app/ai/client.py`;
+  - `app/analysis/columns.py`, `app/analysis/operations.py`, `app/analysis/statistics.py`, `app/analysis/distributions.py`;
+  - `app/orchestration/pipeline.py`, `app/evaluation/cases.py`, `evaluation/cases.json`, `ui/streamlit_app.py`;
+  - tests, docs, and both logs.
+- **Verification:** 112 automated tests and Ruff with fake clients only; Offline checks in the browser preview.
+- **Product OpenAI API usage:** None.
+- **Human follow-up:** One manual live run with and without the column review.
+
+## 2026-12-07 - Architecture audit
+
+- **Assistant or tool:** Claude Code (Claude Opus 5.5) development agent.
+- **Objective:** Find the underlying causes of repeated live-run failures before making further fixes.
+- **AI contribution:** Read the contracts, stages, client, grounding, pipeline, and cost code. Measured per-stage payload and schema sizes, stress-tested 12 unusual datasets offline, and wrote the audit and the fix plan.
+- **Decisions influenced:** Proposed bounded AI output contracts, a deterministic report shell, and an optional reduction from three to two calls, pending the developer's choice.
+- **Files affected:** `docs/AUDIT_2026-12-07.md` and both logs.
+- **Verification:** 88 tests and Ruff; offline stress runs.
+- **Product OpenAI API usage:** None by the assistant. The developer's failed live run used about $0.0071.
+- **Human follow-up:** Choose between three small stages, which the revised proposal commits to, and two calls.
+
 ## 2026-12-07 - Operational inputs
 
 - **Assistant or tool:** Claude Code (Claude Opus 5.5) development agent.

@@ -1,5 +1,7 @@
 # Analyst and interpreter report contracts
 
+> **Updated 2026-12-07:** the stages were realigned with the proposal. Models now write small drafts and code builds these reports. See [AI_STAGES.md](AI_STAGES.md); where this page disagrees, AI_STAGES.md is current.
+
 The Data Analyst and Interpreter agents produce separate versioned contracts before the Output and Grounding Agent creates `FinalReportV1`. These contracts prevent the final agent from repairing incomplete upstream work or inventing missing analysis.
 
 The models are defined in `app/core/stage_models.py`. Deterministic lineage validation is defined in `app/core/lineage.py`.

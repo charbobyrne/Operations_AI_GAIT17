@@ -1,126 +1,190 @@
+"""Pipeline orchestration with a fake AI client; no model is called and no credits are spent."""
+
 import pandas as pd
+import pytest
 from pydantic import BaseModel
 
+from app.ai.client import AIOutputError
+from app.core.ai_contracts import (
+    CriticIssue,
+    CriticReviewV1,
+    DraftAction,
+    DraftConclusion,
+    InterpreterDraftV1,
+)
 from app.core.models import AIUsageRecord
-from app.core.report_models import (
-    CandidateFitConclusion,
-    DataQualityConclusion,
-    EvidenceReference,
-    FinalReportV1,
-    GroundingDecision,
-    RunStatus,
-)
-from app.core.stage_models import (
-    AnalysisStatus,
-    AnalystDistributionAssessment,
-    AnalystObservation,
-    AnalystReportV1,
-    InterpretationStatus,
-    InterpreterConclusion,
-    InterpreterReportV1,
-)
+from app.core.report_builder import computed_summary
+from app.core.report_models import RecommendationPriority, RunStatus
 from app.orchestration.pipeline import run_pipeline
+
+FRAME = pd.DataFrame({"duration": [1.0, 2.0, 2.5, 3.0, 4.0, 5.5, 6.0, 8.0, 9.5, 12.0] * 4})
+
+DRAFT = InterpreterDraftV1(
+    summary="Durations are summarized; arrival and resource data are still needed.",
+    conclusions=[
+        DraftConclusion(
+            conclusion_id="inputs_needed",
+            statement="Capacity cannot be judged from durations alone.",
+            source_observation_ids=["simulation_readiness"],
+        ),
+        DraftConclusion(
+            conclusion_id="typical_duration",
+            statement="The mean duration is the computed statistic.",
+            source_observation_ids=["duration_summary"],
+        ),
+    ],
+    next_actions=[
+        DraftAction(
+            action_id="collect_inputs",
+            priority=RecommendationPriority.HIGH,
+            action="Collect arrival rate and resource count.",
+            rationale="They are required for simulation.",
+            source_conclusion_ids=["inputs_needed"],
+        )
+    ],
+    assumptions=["Durations are recorded in minutes."],
+)
 
 
 class FakeAIClient:
-    def __init__(self) -> None:
+    def __init__(
+        self,
+        draft: InterpreterDraftV1 = DRAFT,
+        review: CriticReviewV1 | None = None,
+        fail_task: str | None = None,
+    ) -> None:
+        self.draft = draft
+        self.review = review or CriticReviewV1(verdict="pass")
+        self.fail_task = fail_task
         self.tasks: list[str] = []
         self.usage_records: list[AIUsageRecord] = []
 
-    def generate(
-        self,
-        *,
-        task: str,
-        instructions: str,
-        evidence: BaseModel,
-        response_type: type[BaseModel],
-        critic: bool = False,
-        prepare=None,
-    ) -> BaseModel:
+    def generate(self, *, task: str, response_type: type[BaseModel], **_) -> BaseModel:
         self.tasks.append(task)
         self.usage_records.append(
             AIUsageRecord(task=task, model="fake-model", input_tokens=10, output_tokens=5, total_tokens=15)
         )
-        reference = EvidenceReference(
-            source="evidence",
-            field_path="statistics",
-            supports="Supports the test report.",
-        )
-        if response_type is AnalystReportV1:
-            return AnalystReportV1(
-                analysis_status=AnalysisStatus.READY,
-                data_quality_summary="Test data is usable.",
-                supported_observations=[
-                    AnalystObservation(
-                        observation_id="duration_summary",
-                        category="descriptive",
-                        statement="Durations were summarized.",
-                        evidence=[reference],
-                    )
-                ],
-                distribution_assessment=AnalystDistributionAssessment(
-                    qualification="No fit conclusion is needed for this test."
-                ),
-            )
-        if response_type is InterpreterReportV1:
-            return InterpreterReportV1(
-                interpretation_status=InterpretationStatus.NEEDS_MORE_INFORMATION,
-                summary="More operational inputs are required.",
-                conclusions=[
-                    InterpreterConclusion(
-                        conclusion_id="inputs_required",
-                        statement="Arrival rate is required.",
-                        source_observation_ids=["duration_summary"],
-                        required_inputs=["arrival rate"],
-                    )
-                ],
-                required_operational_inputs=["arrival rate"],
-            )
-        if response_type is FinalReportV1:
-            return FinalReportV1(
-                run_status=RunStatus.NEEDS_MORE_INFORMATION,
-                executive_summary="Completed output grounding.",
-                data_quality=DataQualityConclusion(
-                    usable_for_descriptive_analysis=True,
-                    summary="Test data is usable.",
-                    evidence=[reference],
-                ),
-                candidate_fit=CandidateFitConclusion(
-                    qualification="No fit conclusion is needed for this test."
-                ),
-                missing_information=["arrival rate"],
-                grounding=GroundingDecision(passed=True, summary="Grounding passed."),
-            )
+        if task == self.fail_task:
+            raise AIOutputError(f"The {task} stage reached the output limit.")
+        if response_type is InterpreterDraftV1:
+            return self.draft
+        if response_type is CriticReviewV1:
+            return self.review
         raise AssertionError(f"Unexpected response type for {task}: {response_type}")
 
 
-def test_pipeline_returns_three_stages() -> None:
-    result = run_pipeline(pd.DataFrame({"duration": [1, 2, 3]}), "duration", "minutes")
+def test_offline_pipeline_builds_every_report() -> None:
+    result = run_pipeline(FRAME, "duration", "minutes")
+
     assert result.analyst.stage == "Data analyst"
     assert result.interpreter.stage == "Interpreter"
-    assert result.critic.stage == "Output and grounding"
     assert result.final_report.schema_version == "1.0"
-    assert result.analyst_report.schema_version == "1.0"
-    assert result.interpreter_report.schema_version == "1.0"
-    assert "no bottleneck conclusion" in result.interpreter.summary.lower()
+    assert result.final_report.run_status == RunStatus.NEEDS_MORE_INFORMATION
+    assert "no bottleneck" in result.final_report.executive_summary.lower()
+    assert result.usage == [] and result.critic_review is None
 
 
-def test_pipeline_runs_all_ai_stages_and_records_usage() -> None:
+def test_live_pipeline_makes_two_calls_and_uses_ai_text() -> None:
     client = FakeAIClient()
-    result = run_pipeline(
-        pd.DataFrame({"duration": [1, 2, 3]}),
-        "duration",
-        "minutes",
-        ai_client=client,
+
+    result = run_pipeline(FRAME, "duration", "minutes", ai_client=client)
+
+    assert client.tasks == ["interpreter", "critic"]
+    assert len(result.usage) == 2
+    assert result.ai_completed
+    assert result.final_report.executive_summary == DRAFT.summary
+    assert [f.finding_id for f in result.final_report.key_findings] == [
+        "inputs_needed",
+        "typical_duration",
+    ]
+    assert result.final_report.grounding.passed
+
+
+def test_status_is_decided_by_code_not_by_ai_text() -> None:
+    draft = DRAFT.model_copy(update={"summary": "Ready for simulation input."})
+
+    result = run_pipeline(FRAME, "duration", "minutes", ai_client=FakeAIClient(draft=draft))
+
+    assert result.final_report.run_status == RunStatus.NEEDS_MORE_INFORMATION
+    assert result.final_report.missing_information == ["arrival rate", "number of resources"]
+
+
+def test_critic_removal_drops_claim_and_actions_that_depend_on_it() -> None:
+    review = CriticReviewV1(
+        verdict="revise",
+        issues=[CriticIssue(target_id="inputs_needed", problem="Unsupported.", fix="remove")],
     )
 
-    assert client.tasks == ["data_analyst", "interpreter", "output_grounding"]
-    assert result.ai_enabled is True
-    assert [stage.stage for stage in (result.analyst, result.interpreter, result.critic)] == [
-        "Data analyst",
-        "Interpreter",
-        "Output and grounding",
-    ]
-    assert sum(record.total_tokens for record in result.usage) == 45
-    assert result.final_report.schema_version == "1.0"
-    assert result.analyst_report.supported_observations[0].observation_id == "duration_summary"
+    result = run_pipeline(FRAME, "duration", "minutes", ai_client=FakeAIClient(review=review))
+
+    report = result.final_report
+    assert [f.finding_id for f in report.key_findings] == ["typical_duration"]
+    assert report.recommendations == []
+    claims = report.grounding.removed_unsupported_claims
+    assert any("Critic removed 'inputs_needed'" in claim for claim in claims)
+    assert any("collect_inputs" in claim for claim in claims)
+
+
+def test_critic_caution_and_summary_removal() -> None:
+    review = CriticReviewV1(
+        verdict="revise",
+        issues=[
+            CriticIssue(target_id="summary", problem="Overstates the data.", fix="remove"),
+            CriticIssue(target_id="typical_duration", problem="Needs the unit.", fix="caution"),
+        ],
+        cautions=["Arrival data are not measured."],
+    )
+
+    result = run_pipeline(FRAME, "duration", "minutes", ai_client=FakeAIClient(review=review))
+
+    report = result.final_report
+    assert report.executive_summary == computed_summary(result.evidence)
+    assert any("Needs the unit" in warning for warning in report.warnings)
+    assert any("Arrival data are not measured" in warning for warning in report.warnings)
+
+
+def test_critic_block_withholds_ai_text() -> None:
+    review = CriticReviewV1(
+        verdict="block",
+        issues=[CriticIssue(target_id="summary", problem="Invents a bottleneck.", fix="remove")],
+    )
+
+    result = run_pipeline(FRAME, "duration", "minutes", ai_client=FakeAIClient(review=review))
+
+    assert result.final_report.executive_summary == computed_summary(result.evidence)
+    assert result.ai_fallback and not result.ai_completed
+    assert any("unsafe" in warning for warning in result.final_report.warnings)
+
+
+@pytest.mark.parametrize("failing", ["interpreter", "critic"])
+def test_failed_stage_shows_computed_report_and_keeps_usage(failing: str) -> None:
+    client = FakeAIClient(fail_task=failing)
+
+    result = run_pipeline(FRAME, "duration", "minutes", ai_client=client)
+
+    assert result.final_report.executive_summary == computed_summary(result.evidence)
+    assert "output limit" in result.ai_fallback
+    assert len(result.usage) == len(client.tasks)
+    assert any("withheld" in warning for warning in result.final_report.warnings)
+
+
+def test_citation_of_unknown_observation_is_removed_not_fatal() -> None:
+    draft = DRAFT.model_copy(
+        update={
+            "conclusions": [
+                DraftConclusion(
+                    conclusion_id="invented",
+                    statement="The second agent is the bottleneck.",
+                    source_observation_ids=["agent_bottleneck"],
+                ),
+                DRAFT.conclusions[1],
+            ],
+            "next_actions": [],
+        }
+    )
+
+    result = run_pipeline(FRAME, "duration", "minutes", ai_client=FakeAIClient(draft=draft))
+
+    assert [f.finding_id for f in result.final_report.key_findings] == ["typical_duration"]
+    assert any("agent_bottleneck" in claim for claim in result.final_report.grounding.removed_unsupported_claims)
+    assert result.ai_completed

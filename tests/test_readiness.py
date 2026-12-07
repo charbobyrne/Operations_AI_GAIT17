@@ -1,0 +1,76 @@
+"""Deterministic readiness and robustness rules found in the 2026-12-07 audit; Offline only."""
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from app.analysis.operations import format_percent
+from app.core.models import OperationalInputs
+from app.core.report_models import RunStatus
+from app.orchestration.pipeline import run_pipeline
+
+INPUTS = OperationalInputs(arrival_rate_per_hour=6, resource_count=2)
+RNG = np.random.default_rng(7)
+
+
+def status(frame: pd.DataFrame, inputs: OperationalInputs = INPUTS, unit: str = "minutes"):
+    result = run_pipeline(frame, "d", unit, inputs=inputs)
+    return result.final_report.run_status, result.final_report.missing_information, result
+
+
+@pytest.mark.parametrize(
+    ("frame", "expected_text"),
+    [
+        (pd.DataFrame({"d": [4.0, 5.0, 6.0]}), "at least 30 valid durations"),
+        (pd.DataFrame({"d": [5.0] * 50}), "fitted service-time distribution"),
+        (
+            pd.DataFrame({"d": list(RNG.gamma(2, 3, 40)) + ["x"] * 20}),
+            "rows excluded by validation",
+        ),
+    ],
+)
+def test_data_problems_block_ready_status(frame: pd.DataFrame, expected_text: str) -> None:
+    run_status, missing, _ = status(frame)
+
+    assert run_status == RunStatus.NEEDS_MORE_INFORMATION
+    assert any(expected_text in item for item in missing)
+
+
+def test_clean_data_with_inputs_is_ready() -> None:
+    run_status, missing, _ = status(pd.DataFrame({"d": RNG.gamma(4, 2, 200)}))
+
+    assert run_status == RunStatus.READY_FOR_SIMULATION_INPUT
+    assert missing == []
+
+
+def test_implausible_utilization_asks_to_confirm_unit_and_inputs() -> None:
+    # Durations around 8 hours with 6 arrivals per hour and 2 resources: far above 300%.
+    run_status, missing, result = status(pd.DataFrame({"d": RNG.gamma(4, 2, 200)}), unit="hours")
+
+    assert result.evidence.offered_utilization > 3
+    assert run_status == RunStatus.NEEDS_MORE_INFORMATION
+    assert any("duration unit and inputs" in item for item in missing)
+
+
+def test_infinite_values_are_excluded_not_fatal() -> None:
+    frame = pd.DataFrame({"d": list(RNG.gamma(4, 2, 60)) + [np.inf, -np.inf]})
+
+    result = run_pipeline(frame, "d", "minutes")
+
+    assert result.evidence.exclusions.non_finite == 2
+    assert result.evidence.row_count_valid == 60
+
+
+def test_outliers_are_counted_in_evidence_and_observations() -> None:
+    frame = pd.DataFrame({"d": list(RNG.exponential(5, 300)) + [1e6, 2e6]})
+
+    result = run_pipeline(frame, "d", "minutes")
+
+    assert result.evidence.outlier_count >= 2
+    ids = [item.observation_id for item in result.analyst_report.supported_observations]
+    assert "outliers" in ids
+
+
+def test_small_utilization_is_never_shown_as_zero() -> None:
+    assert format_percent(0.00001) == "<0.1%"
+    assert format_percent(0.725) == "72.5%"

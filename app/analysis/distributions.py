@@ -26,8 +26,8 @@ DISTRIBUTIONS = (
 
 
 def _valid_values(frame: pd.DataFrame, column: str) -> np.ndarray:
-    numeric = pd.to_numeric(frame[column], errors="coerce")
-    return numeric[numeric.gt(0)].to_numpy(dtype=float)
+    numeric = pd.to_numeric(frame[column], errors="coerce").astype(float)
+    return numeric[numeric.gt(0) & np.isfinite(numeric)].to_numpy(dtype=float)
 
 
 def _fit_candidates(values: np.ndarray) -> list[tuple[DistributionFitResult, object, Sequence[float]]]:
@@ -200,18 +200,27 @@ def build_distribution_analysis(
         )
 
     support, reason = assess_leading_fit(fits, len(values))
+    box_plot = _box_plot(values)
+    facts = list(evidence.known_facts)
+    if box_plot.outlier_count:
+        facts.append(
+            f"{box_plot.outlier_count} valid observations lie outside the box-plot fences "
+            f"({box_plot.lower_fence:.4g} to {box_plot.upper_fence:.4g}); the mean is sensitive to them."
+        )
     return (
         evidence.model_copy(
             update={
                 "distribution_fits": fits,
                 "leading_fit_support": support,
                 "leading_fit_support_reason": reason,
+                "outlier_count": box_plot.outlier_count,
+                "known_facts": facts,
             }
         ),
         VisualizationData(
             histogram=_histogram(values),
             distribution_curves=curves,
             ecdf=_ecdf(values),
-            box_plot=_box_plot(values),
+            box_plot=box_plot,
         ),
     )
