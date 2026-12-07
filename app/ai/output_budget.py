@@ -66,3 +66,80 @@ def worst_case_characters(contract: type[BaseModel]) -> int:
 
 def worst_case_tokens(contract: type[BaseModel]) -> int:
     return round(worst_case_characters(contract) / WORST_CASE_CHARS_PER_TOKEN)
+
+
+def _limit_lines(schema: dict[str, Any], definitions: dict[str, Any], path: str) -> list[str]:
+    schema = _resolve(schema, definitions)
+    if "anyOf" in schema:
+        return [line for option in schema["anyOf"] for line in _limit_lines(option, definitions, path)]
+    kind = schema.get("type")
+    if kind == "string" and "maxLength" in schema and "pattern" not in schema and "enum" not in schema:
+        return [f"{path} at most {schema['maxLength']} characters"]
+    if kind == "array":
+        lines = [f"{path} at most {schema['maxItems']} items"] if "maxItems" in schema else []
+        return lines + _limit_lines(schema["items"], definitions, f"{path}[]")
+    if kind == "object":
+        return [
+            line
+            for name, value in schema.get("properties", {}).items()
+            for line in _limit_lines(value, definitions, f"{path}.{name}".strip("."))
+        ]
+    return []
+
+
+def describe_limits(contract: type[BaseModel]) -> str:
+    """Plain-text field limits for a prompt, generated from the contract so they never drift."""
+
+    schema = contract.model_json_schema()
+    lines = _limit_lines(schema, schema.get("$defs", {}), "")
+    return (
+        "Field limits: " + "; ".join(lines) + ". Write well inside them, in complete sentences: "
+        "text that reaches a limit is cut off mid-sentence."
+    )
+
+
+ELLIPSIS = "…"
+MIN_KEPT_SHARE = 0.4
+
+
+def finish_cut_off(text: str, limit: int) -> str:
+    """End text that hit its limit at the last complete sentence, or the last word plus an ellipsis."""
+
+    if len(text) < limit:
+        return text
+    sentence_end = max(text.rfind(mark) for mark in (". ", "! ", "? "))
+    if sentence_end >= limit * MIN_KEPT_SHARE:
+        return text[: sentence_end + 1]
+    cut = text[: limit - len(ELLIPSIS)].rsplit(" ", 1)[0]
+    return cut.rstrip(" ,;:'\"-(") + ELLIPSIS
+
+
+def _finish(value: Any, schema: dict[str, Any], definitions: dict[str, Any]) -> tuple[Any, int]:
+    schema = _resolve(schema, definitions)
+    if "anyOf" in schema:
+        options = [_resolve(option, definitions) for option in schema["anyOf"]]
+        typed = [option for option in options if option.get("type") != "null"]
+        return _finish(value, typed[0], definitions) if typed and value is not None else (value, 0)
+    kind = schema.get("type")
+    if kind == "string" and isinstance(value, str) and "maxLength" in schema and "pattern" not in schema:
+        finished = finish_cut_off(value, schema["maxLength"])
+        return finished, int(finished != value)
+    if kind == "array" and isinstance(value, list):
+        results = [_finish(item, schema["items"], definitions) for item in value]
+        return [item for item, _ in results], sum(count for _, count in results)
+    if kind == "object" and isinstance(value, dict):
+        total = 0
+        for name, field_schema in schema.get("properties", {}).items():
+            if name in value:
+                value[name], count = _finish(value[name], field_schema, definitions)
+                total += count
+        return value, total
+    return value, 0
+
+
+def finish_cut_off_text(reply: BaseModel) -> tuple[BaseModel, int]:
+    """Return the reply with cut-off strings ended cleanly, and how many were shortened."""
+
+    schema = type(reply).model_json_schema()
+    data, count = _finish(reply.model_dump(mode="json"), schema, schema.get("$defs", {}))
+    return (type(reply).model_validate(data), count) if count else (reply, 0)

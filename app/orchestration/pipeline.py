@@ -13,6 +13,7 @@ from app.ai.cost import (
     load_usage_history,
     token_cost,
 )
+from app.ai.output_budget import finish_cut_off_text
 from app.ai.stages import (
     build_legacy_critic,
     build_legacy_stage_views,
@@ -83,9 +84,14 @@ def run_pipeline(
         warnings.append("Offline mode: the explanation was written by code; no AI stage ran.")
     else:
         try:
-            draft = run_interpreter(evidence, analyst_report, ai_client)
+            draft, shortened = finish_cut_off_text(
+                run_interpreter(evidence, analyst_report, ai_client)
+            )
             ai_interpreter, ai_removed = build_interpreter_report(evidence, analyst_report, draft)
-            review = run_critic(evidence, ai_interpreter, ai_client)
+            review, shortened_by_critic = finish_cut_off_text(
+                run_critic(evidence, ai_interpreter, ai_client)
+            )
+            shortened += shortened_by_critic
         except AI_STAGE_FAILURES as error:
             fallback = str(error)[:MAX_FALLBACK_REASON]
             warnings.append(
@@ -106,6 +112,11 @@ def run_pipeline(
                 )
                 removed = ai_removed + critic_removed
                 warnings += critic_warnings
+                if shortened:
+                    warnings.append(
+                        f"{shortened} AI-written item(s) reached their length limit and were ended "
+                        "at the last complete sentence or word."
+                    )
 
     final_report = build_final_report(evidence, interpreter_report, removed, warnings)
     final_report = enforce_final_report_grounding(

@@ -11,6 +11,7 @@ Each stage writes a small contract from `app.core.ai_contracts`. Code builds the
 from pydantic import BaseModel
 
 from app.ai.client import AIClient
+from app.ai.output_budget import describe_limits
 from app.core.ai_contracts import (
     ColumnContext,
     ColumnReviewV1,
@@ -43,6 +44,8 @@ COLUMN_REVIEW_INSTRUCTIONS = (
     "Give short meanings for the most relevant columns, flag data-quality concerns visible in "
     "the profiles, and ask the user at most two questions they must confirm. "
     + COMMON_RULES
+    + " "
+    + describe_limits(ColumnReviewV1)
 )
 
 INTERPRETER_INSTRUCTIONS = (
@@ -53,6 +56,8 @@ INTERPRETER_INSTRUCTIONS = (
     "conclusion_id values. List any assumption you rely on. If evidence.missing_information is "
     "not empty, say what is still needed and do not present the data as ready for simulation. "
     + COMMON_RULES
+    + " "
+    + describe_limits(InterpreterDraftV1)
 )
 
 CRITIC_INSTRUCTIONS = (
@@ -64,6 +69,8 @@ CRITIC_INSTRUCTIONS = (
     "caveat. verdict: pass when there are no issues, revise when there are, and block only "
     "when the whole explanation is unsafe. "
     + COMMON_RULES
+    + " "
+    + describe_limits(CriticReviewV1)
 )
 
 

@@ -188,3 +188,18 @@ def test_citation_of_unknown_observation_is_removed_not_fatal() -> None:
     assert [f.finding_id for f in result.final_report.key_findings] == ["typical_duration"]
     assert any("agent_bottleneck" in claim for claim in result.final_report.grounding.removed_unsupported_claims)
     assert result.ai_completed
+
+
+def test_text_cut_off_at_its_limit_is_ended_cleanly_and_reported() -> None:
+    cut = (
+        "Use the lognormal distribution with the given parameters as the input for simulating "
+        "handle times, while considering that this is only the '"
+    )
+    action = DRAFT.next_actions[0].model_copy(update={"action": cut})
+    draft = DRAFT.model_copy(update={"next_actions": [action]})
+
+    result = run_pipeline(FRAME, "duration", "minutes", ai_client=FakeAIClient(draft=draft))
+
+    recommendation = result.final_report.recommendations[0].action
+    assert recommendation.endswith("…") and "only the '" not in recommendation
+    assert any("reached their length limit" in w for w in result.final_report.warnings)

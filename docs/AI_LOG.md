@@ -1,5 +1,16 @@
 # Operations AI assisted development log
 
+## 2026-12-07 - Live run review and cut-off text
+
+- **Assistant or tool:** Claude Code (Claude Opus 5.5) development agent.
+- **Objective:** Review the first live run of the realigned stages and fix the cut-off recommendation text.
+- **AI contribution:** Compared actual tokens, cost, and latency with the estimate. Found that both actions were cut at exactly the 140-character limit. Added prompt limits generated from the contracts, clean finishing of cut-off text, and tests.
+- **Decisions influenced:** Keep the hard length limits, which guarantee the reply size; tell the model the limits; end cut-off text cleanly with a visible warning instead of raising the limits.
+- **Files affected:** `app/ai/output_budget.py`, `app/ai/stages.py`, `app/orchestration/pipeline.py`, tests, and both logs.
+- **Verification:** 117 automated tests and Ruff with fake clients only.
+- **Product OpenAI API usage:** None by the assistant. The developer's manual run used about $0.0021 (two calls).
+- **Human follow-up:** One more manual live run.
+
 ## 2026-12-07 - Stage realignment
 
 - **Assistant or tool:** Claude Code (Claude Opus 5.5) development agent.

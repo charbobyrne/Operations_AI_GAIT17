@@ -1,5 +1,30 @@
 # Operations AI development log
 
+## 2026-12-07 - First live run of the realigned stages; cut-off text fixed
+
+### Live run result
+
+- A manually initiated run on the call-center sample (60 arrivals per hour, 5 resources) completed both calls without fallback:
+  - 3,406 input and 463 output tokens, about $0.0021;
+  - latencies of 6.1 and 1.2 seconds;
+  - the former design's last run cost $0.0071 and took about 33 seconds.
+- The input estimate was within 1%. Output was overestimated (704 vs. 463); calibration now uses this run.
+- The report was `ready_for_simulation_input` with qualified fit wording and labeled assumptions. The Critic passed it.
+
+### Fixed
+
+- Both recommended actions were cut off mid-sentence at exactly 140 characters. The API enforces `maxLength` by stopping the text, and the prompt did not state the limits.
+- Each stage's instructions now include its field limits, generated from the contract by `describe_limits`, so they cannot drift. This adds about 60 input tokens per call.
+- `finish_cut_off_text` ends any AI text that reaches its limit at the last complete sentence, or at the last whole word with an ellipsis. The report warns how many items were shortened.
+
+### Validation
+
+- `python -m pytest` (117 passed; new tests use the two real cut-off sentences) and `python -m ruff check .`. No API calls.
+
+### Next work
+
+- One more manual live run to confirm the actions fit; optionally record column-review usage in the history.
+
 ## 2026-12-07 - AI stages realigned with the proposal; reports built by code
 
 ### Why
