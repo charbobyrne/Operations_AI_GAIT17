@@ -1,5 +1,23 @@
 # Operations AI development log
 
+## 2026-12-07 - Goodness-of-fit wording flagged
+
+### Changed
+
+- The fit-wording check (`FIT_OVERCLAIM_PATTERNS` in `app/core/grounding.py`) now also flags wording that claims how well the data fit, which an AIC ranking does not show:
+  - "mostly fits", "closely fitted", "fits the data well";
+  - "fits a lognormal distribution", "follows a gamma distribution", "is lognormally distributed".
+- The third live run's summary ("The handle time data mostly fits a lognormal distribution") now gets the visible warning "Fit wording overstates the evidence…". As before, a hit adds a warning; it does not remove text or block the report.
+- Negated wording ("do not follow a lognormal distribution") and plain references ("the lognormal distribution fit") are not flagged.
+
+### Validation
+
+- `python -m pytest` (130 passed; new cases include the live-run sentence and five phrases that must not be flagged) and `python -m ruff check .`. Code-written reports for the evaluation datasets trigger no fit-wording warning. No API calls.
+
+### Next work
+
+- None required; watch for new overclaim phrasings in later live runs.
+
 ## 2026-12-07 - Repeated Critic cautions dropped; quick-fill for arrival rate and resources
 
 ### Live run result

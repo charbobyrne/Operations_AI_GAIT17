@@ -1,5 +1,16 @@
 # Operations AI assisted development log
 
+## 2026-12-07 - Goodness-of-fit wording check
+
+- **Assistant or tool:** Claude Code (Claude Opus 5.5) development agent.
+- **Objective:** Flag summary wording such as "mostly fits a lognormal distribution", found in the third live run.
+- **AI contribution:** Added deterministic patterns for goodness-of-fit wording, with tests for flagged and unflagged phrases.
+- **Decisions influenced:** Keep the check as a visible warning instead of removing text, consistent with the existing fit-wording rule.
+- **Files affected:** `app/core/grounding.py`, `tests/test_grounding.py`, and both logs.
+- **Verification:** 130 automated tests and Ruff with fake clients only; offline evaluation datasets checked for false positives.
+- **Product OpenAI API usage:** None.
+- **Human follow-up:** None required.
+
 ## 2026-12-07 - Repeated Critic cautions and input quick-fill
 
 - **Assistant or tool:** Claude Code (Claude Opus 5.5) development agent.

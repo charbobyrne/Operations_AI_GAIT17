@@ -42,6 +42,12 @@ FIT_OVERCLAIM_PATTERNS = [
         + r"\b(?:confirm(?:s|ed)?|prove[sn]?|proven)\s+(?:that\s+)?(?:a|an|the)?\s*(?:\w+\s+)?"
         r"(?:fit|distribution)\b"
     ),
+    # "mostly fits", "fits well", "closely fitted": a ranking does not show how well data fit.
+    _NOT_NEGATED + r"\b(?:mostly|closely|clearly|well|nicely|perfectly)\s+fit(?:s|ted|ting)?\b",
+    _NOT_NEGATED + r"\bfit(?:s|ted)?\s+(?:the\s+data\s+)?(?:very\s+)?(?:well|closely)\b",
+    # "the data fit a lognormal distribution", "durations follow a gamma distribution".
+    _NOT_NEGATED + r"\b(?:fits?|follows?|followed)\s+(?:a|an|the)\s+(?:\w+\s+)?distribution\b",
+    _NOT_NEGATED + r"\bis\s+(?:\w+\s+)?distributed\b",
 ]
 
 # Prefixes of warnings written by this module; they quote model text and are not model claims.

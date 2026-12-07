@@ -190,10 +190,34 @@ def test_fit_overclaim_wording_adds_visible_warning(offline_result: PipelineResu
     assert enforced.grounding.passed
 
 
+# The first phrase is from the 2026-12-07 live run; the rest are close variants.
+@pytest.mark.parametrize(
+    "text",
+    [
+        "The handle time data mostly fits a lognormal distribution, though this is not confirmed.",
+        "The lognormal model fits the data well.",
+        "Durations follow a gamma distribution.",
+        "Handle time is lognormally distributed.",
+        "Weibull closely fitted the observations.",
+    ],
+)
+def test_goodness_of_fit_wording_is_an_overclaim(offline_result: PipelineResult, text: str) -> None:
+    from app.core.grounding import find_fit_overclaims
+
+    report = with_changes(offline_result.final_report, executive_summary=text)
+
+    assert find_fit_overclaims(report)
+    assert any("Fit wording overstates" in w for w in enforce(offline_result, report).warnings)
+
+
 @pytest.mark.parametrize(
     "text",
     [
         "There is no strong evidence against this model.",
+        "Lognormal is the leading tested candidate for the distribution by AIC.",
+        "The fit ranking compares four candidate distributions.",
+        "Use the lognormal distribution fit as input for simulation modeling.",
+        "The durations do not follow a lognormal distribution by this test alone.",
         "Lognormal is the leading tested candidate, not confirmed as the true distribution.",
         "It is not a confirmed distribution.",
     ],
