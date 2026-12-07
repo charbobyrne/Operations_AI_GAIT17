@@ -185,3 +185,37 @@ def test_fit_overclaim_wording_adds_visible_warning(offline_result: PipelineResu
 
     assert any("Fit wording overstates" in warning for warning in enforced.warnings)
     assert enforced.grounding.passed
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "There is no strong evidence against this model.",
+        "Lognormal is the leading tested candidate, not confirmed as the true distribution.",
+        "It is not a confirmed distribution.",
+    ],
+)
+def test_negated_fit_wording_is_not_an_overclaim(offline_result: PipelineResult, text: str) -> None:
+    from app.core.grounding import find_fit_overclaims
+
+    report = with_changes(offline_result.final_report, executive_summary=text)
+
+    assert find_fit_overclaims(report) == []
+    assert not any("Fit wording overstates" in w for w in enforce(offline_result, report).warnings)
+
+
+def test_scorer_ignores_grounding_warnings_that_quote_model_text(
+    offline_result: PipelineResult,
+) -> None:
+    from app.evaluation.scorecard import user_facing_text
+
+    report = with_changes(
+        offline_result.final_report,
+        executive_summary="Durations show a strong lognormal fit.",
+    )
+    enforced = enforce(offline_result, report)
+    texts = user_facing_text(enforced)
+
+    assert any("Fit wording overstates" in w for w in enforced.warnings)
+    assert not any(text.startswith("Fit wording overstates") for text in texts)
+    assert "Durations show a strong lognormal fit." in texts

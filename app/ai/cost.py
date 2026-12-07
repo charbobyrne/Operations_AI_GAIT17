@@ -74,6 +74,7 @@ class UsageHistoryEntry(BaseModel):
     actual_input_tokens: int
     actual_output_tokens: int
     actual_cost_usd: float
+    stage_latency_seconds: list[float] = []
 
 
 def token_cost(input_tokens: int, output_tokens: int, settings: Settings) -> float:
@@ -215,6 +216,7 @@ def append_usage_history(
         actual_input_tokens=actual_input,
         actual_output_tokens=actual_output,
         actual_cost_usd=token_cost(actual_input, actual_output, settings),
+        stage_latency_seconds=[record.latency_seconds for record in usage],
     )
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("a", encoding="utf-8") as handle:

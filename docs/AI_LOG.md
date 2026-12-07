@@ -1,5 +1,27 @@
 # Operations AI assisted development log
 
+## 2026-12-07 - Live run review and overclaim false positives
+
+- **Assistant or tool:** Claude Code (Claude Opus 5.5) development agent.
+- **Objective:** Review the developer's second live report and fix problems in the deterministic checks.
+- **AI contribution:** Scored the report with the evaluation scorer, found that negated wording and the system's own warning were flagged as overclaims, then fixed the patterns and the scorer and added tests.
+- **Decisions influenced:** Treat "no"/"not" before fit wording as a correct qualification; exclude grounding-written warnings from prohibited-claim scoring.
+- **Files affected:** `app/core/grounding.py`, `app/evaluation/scorecard.py`, `tests/test_grounding.py`, and both logs.
+- **Verification:** 77 automated tests and Ruff, with fake clients only; the live report re-scored with no prohibited claims.
+- **Product OpenAI API usage:** None by the assistant. The developer's manual run used about $0.0064 (three calls).
+- **Human follow-up:** Review the negation rule with the team before extending the overclaim patterns.
+
+## 2026-12-07 - Output stage timeout
+
+- **Assistant or tool:** Claude Code (Claude Opus 5.5) development agent.
+- **Objective:** Diagnose the live run that timed out in the Output and Grounding stage, and make call durations visible.
+- **AI contribution:** Identified from the usage history that the third call hit the 30-second timeout. After the developer chose the fix, raised the limit to the existing 60-second ceiling, added latency recording and a clear timeout error, and wrote tests and log entries.
+- **Decisions influenced:** Raise the timeout instead of shortening the report; keep no-retry behavior; record latency as the architecture's evaluation rules require.
+- **Files affected:** `app/core/config.py`, `app/core/models.py`, `app/ai/client.py`, `app/ai/cost.py`, `.env.example`, tests, and both logs (plus the developer's untracked `.env` timeout line).
+- **Verification:** 73 automated tests and Ruff, with fake clients only.
+- **Product OpenAI API usage:** None by the assistant. The developer's timed-out run used about $0.0035 in recorded calls, plus an unknown amount for the timed-out call.
+- **Human follow-up:** Run once more and review the stage latencies.
+
 ## 2026-12-07 - Fit overclaiming fix and recorded live run
 
 - **Assistant or tool:** Claude Code (Claude Opus 5.5) development agent.

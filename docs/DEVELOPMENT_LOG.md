@@ -1,5 +1,49 @@
 # Operations AI development log
 
+## 2026-12-07 - Second live run reviewed; overclaim false positives fixed
+
+### Live run result
+
+- A manually initiated live run completed all three calls after the timeout change: 7,625 input and 2,082 output tokens, about $0.0064. Stage latencies were 7.5, 10.5, and 10.2 seconds, well under the 60-second limit.
+- The report used the correct status (`needs_more_information`), rated the fit `moderate`, called the distribution the leading tested candidate, and quoted the 13.1% exclusion rate from the evidence.
+
+### Fixed
+
+- Fit-overclaim patterns flagged correct, negated wording such as "no strong evidence against this model" and "not confirmed as the true distribution". The patterns now skip phrases preceded by "no" or "not".
+- The scorecard scanned the grounding warning, which quotes the flagged phrase, and counted it as a prohibited claim. Warnings written by deterministic grounding are now excluded from prohibited-claim checks.
+
+### Validation
+
+- `python -m pytest` (77 passed; new tests for negated wording and for excluding grounding warnings from scoring)
+- `python -m ruff check .`
+- Re-scoring the live report now finds no prohibited claims. No API calls in testing.
+
+### Next work
+
+- Save this run as a second recorded live bundle for the evaluation set.
+
+## 2026-12-07 - OpenAI timeout raised to 60 seconds; per-call latency recorded
+
+### Why the limit changed
+
+- A manual live run completed the Analyst and Interpreter calls (5,224 tokens, about $0.0035). The Output and Grounding call, which writes the largest report, then hit the 30-second timeout. Earlier runs had finished the same step in time, so its duration varies near the limit.
+- Charles approved raising `OPENAI_TIMEOUT_SECONDS` from 30 to 60, the existing schema ceiling. The worst-case cost is unchanged: output tokens are still capped at 1,000 per call and there are no retries. Only the time to report a failure increases. The developer's local `.env` was updated to 60 with the developer's approval.
+
+### Added
+
+- Every call records `latency_seconds`. The usage history stores per-stage latency, and the technical view shows it.
+- A timeout now names the stage and the limit, states that no retry was made, and warns that OpenAI may still bill the call even though its token use is unknown.
+
+### Validation
+
+- `python -m pytest` (73 passed; new tests for the timeout message without retry, latency recording, and the 60-second bound)
+- `python -m ruff check .`
+- No API calls in testing.
+
+### Next work
+
+- Repeat the manual live run and check the Output stage's latency in the usage history.
+
 ## 2026-12-07 - Distribution-fit overclaiming and the first recorded live run
 
 ### Context

@@ -100,6 +100,7 @@ class AIUsageRecord(BaseModel):
     input_tokens: int = 0
     output_tokens: int = 0
     total_tokens: int = 0
+    latency_seconds: float = 0.0
 
 
 class PipelineResult(BaseModel):

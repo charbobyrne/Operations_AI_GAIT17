@@ -32,13 +32,20 @@ STRENGTH_ORDER = [
 ]
 
 # Wording that presents a candidate distribution as confirmed or strongly supported.
+# Negated phrases such as "no strong evidence against" or "not a confirmed distribution" are
+# correct qualifications, so the lookbehinds skip them.
+_NOT_NEGATED = r"(?<!\bno )(?<!\bnot )(?<!\bnot a )(?<!\bnot an )(?<!\bnot the )"
 FIT_OVERCLAIM_PATTERNS = [
-    r"\bstrong(?:ly)?\s+(?:\w+\s+)?(?:fit|fits|support|evidence)\b",
+    _NOT_NEGATED + r"\bstrong(?:ly)?\s+(?:\w+\s+)?(?:fit|fits|support|evidence)\b",
     (
-        r"\b(?:confirm(?:s|ed)?|prove[sn]?|proven)\s+(?:that\s+)?(?:a|an|the)?\s*(?:\w+\s+)?"
+        _NOT_NEGATED
+        + r"\b(?:confirm(?:s|ed)?|prove[sn]?|proven)\s+(?:that\s+)?(?:a|an|the)?\s*(?:\w+\s+)?"
         r"(?:fit|distribution)\b"
     ),
 ]
+
+# Prefixes of warnings written by this module; they quote model text and are not model claims.
+GROUNDING_WARNING_PREFIXES = ("Fit wording overstates", "Deterministic grounding")
 
 QUARANTINE_SUMMARY = (
     "The AI-written report was withheld because it did not pass deterministic grounding checks. "

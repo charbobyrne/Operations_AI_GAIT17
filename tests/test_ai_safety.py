@@ -207,3 +207,38 @@ def test_non_json_reply_raises_clear_error() -> None:
     with pytest.raises(AIOutputError, match="not valid JSON"):
         generate_once(client)
     assert len(client.usage_records) == 1
+
+
+def test_timeout_names_stage_and_is_not_retried() -> None:
+    import httpx
+    from openai import APITimeoutError
+
+    class TimeoutResponses(FakeResponses):
+        def create(self, **kwargs):
+            self.calls.append(kwargs)
+            raise APITimeoutError(request=httpx.Request("POST", "https://api.openai.com/v1/responses"))
+
+    client = make_client()
+    client.client.responses = TimeoutResponses()
+
+    with pytest.raises(AIOutputError, match="test stage did not answer within the 60-second timeout"):
+        generate_once(client)
+
+    assert len(client.client.responses.calls) == 1
+    assert client.usage_records == []
+
+
+def test_every_call_records_latency() -> None:
+    client = make_client()
+
+    generate_once(client)
+
+    assert client.usage_records[0].latency_seconds >= 0
+
+
+def test_default_timeout_is_bounded_at_sixty_seconds() -> None:
+    settings = Settings(_env_file=None)
+
+    assert settings.openai_timeout_seconds == 60
+    with pytest.raises(ValueError):
+        Settings(_env_file=None, openai_timeout_seconds=61)

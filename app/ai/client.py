@@ -1,8 +1,9 @@
 import json
+import time
 from collections.abc import Callable
 from typing import Protocol, TypeVar
 
-from openai import OpenAI
+from openai import APITimeoutError, OpenAI
 from openai.lib._parsing._responses import type_to_text_format_param
 from pydantic import BaseModel, ValidationError
 
@@ -87,14 +88,22 @@ class OpenAIClient:
 
         model = self.settings.openai_model_critic if critic else self.settings.openai_model_primary
         self.call_count += 1
-        response = self.client.responses.create(
-            model=model,
-            instructions=instructions,
-            input=payload,
-            text={"format": type_to_text_format_param(response_type)},
-            max_output_tokens=self.settings.openai_max_output_tokens,
-        )
-        self._record_usage(task, model, response)
+        started = time.perf_counter()
+        try:
+            response = self.client.responses.create(
+                model=model,
+                instructions=instructions,
+                input=payload,
+                text={"format": type_to_text_format_param(response_type)},
+                max_output_tokens=self.settings.openai_max_output_tokens,
+            )
+        except APITimeoutError as error:
+            raise AIOutputError(
+                f"The {task} stage did not answer within the "
+                f"{self.settings.openai_timeout_seconds:g}-second timeout. The run was stopped; "
+                "no retry was made. OpenAI may still bill this call, but its token use is unknown."
+            ) from error
+        self._record_usage(task, model, response, time.perf_counter() - started)
 
         incomplete = getattr(response, "incomplete_details", None)
         if getattr(response, "status", None) == "incomplete" or incomplete is not None:
@@ -124,7 +133,7 @@ class OpenAIClient:
                 "The run was stopped."
             ) from error
 
-    def _record_usage(self, task: str, model: str, response: object) -> None:
+    def _record_usage(self, task: str, model: str, response: object, latency: float) -> None:
         usage = getattr(response, "usage", None)
         self.usage_records.append(
             AIUsageRecord(
@@ -133,5 +142,6 @@ class OpenAIClient:
                 input_tokens=getattr(usage, "input_tokens", 0) if usage else 0,
                 output_tokens=getattr(usage, "output_tokens", 0) if usage else 0,
                 total_tokens=getattr(usage, "total_tokens", 0) if usage else 0,
+                latency_seconds=round(latency, 2),
             )
         )

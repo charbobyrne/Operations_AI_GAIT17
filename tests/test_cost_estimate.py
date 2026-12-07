@@ -126,6 +126,7 @@ def test_history_stores_token_counts_only(
         "actual_input_tokens",
         "actual_output_tokens",
         "actual_cost_usd",
+        "stage_latency_seconds",
     }
     assert "duration" not in json.dumps(stored)
 

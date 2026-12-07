@@ -12,7 +12,11 @@ from pydantic import BaseModel, Field
 from app.ai.client import AIClient
 from app.analysis.statistics import AnalysisError
 from app.core.evidence_paths import EvidencePathError, resolve_field_path
-from app.core.grounding import STRENGTH_ORDER, enforce_final_report_grounding
+from app.core.grounding import (
+    GROUNDING_WARNING_PREFIXES,
+    STRENGTH_ORDER,
+    enforce_final_report_grounding,
+)
 from app.core.models import PipelineResult
 from app.core.report_models import EvidenceReference, FinalReportV1
 from app.evaluation.cases import DatasetCase, SavedRunBundle
@@ -44,13 +48,18 @@ class CaseScore(BaseModel):
 
 
 def user_facing_text(report: FinalReportV1) -> list[str]:
-    """All report prose a user can read, used for prohibited-claim checks."""
+    """Model-written report prose a user can read, used for prohibited-claim checks.
+
+    Warnings added by deterministic grounding quote the model's wording to flag it, so they are
+    excluded; otherwise the system's own warning would count as a prohibited claim.
+    """
 
     texts = [report.executive_summary, report.data_quality.summary, report.candidate_fit.qualification]
     texts += [finding.statement for finding in report.key_findings]
     texts += [f"{item.action} {item.rationale}" for item in report.recommendations]
     texts += [caption.caption for caption in report.graph_captions]
-    texts += report.assumptions + report.warnings
+    texts += report.assumptions
+    texts += [w for w in report.warnings if not w.startswith(GROUNDING_WARNING_PREFIXES)]
     return texts
 
 
