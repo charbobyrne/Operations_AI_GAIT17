@@ -12,7 +12,7 @@ class Settings(BaseSettings):
     openai_model_critic: str = "gpt-4.1-mini"
     openai_timeout_seconds: float = Field(default=30, gt=0, le=60)
     openai_max_calls_per_run: int = Field(default=3, ge=1, le=3)
-    openai_max_output_tokens: int = Field(default=500, ge=100, le=1000)
+    openai_max_output_tokens: int = Field(default=1000, ge=100, le=1000)
     openai_max_input_characters: int = Field(default=20_000, ge=1_000, le=50_000)
     # USD per one million tokens for the configured models; used only for cost estimates.
     openai_price_input_per_million: float = Field(default=0.40, ge=0, le=100)

@@ -1,5 +1,29 @@
 # Operations AI development log
 
+## 2026-12-07 - Output limit raised to 1,000 tokens; cut-off and failed replies handled
+
+### Why the limit changed
+
+- The first manually started live run (call-center sample, `handle_seconds`) failed on its first call. The Data Analyst's structured reply was cut off at the 500-token output limit (about 2,400 characters of JSON) and could not be parsed. The Output stage's `FinalReportV1` is larger, and even the short Offline version is about 590 tokens, so 500 could not fit a complete report.
+- Charles approved raising `OPENAI_MAX_OUTPUT_TOKENS` from 500 to 1,000, the existing schema ceiling. The worst-case cost per run rises from about $0.012 to about $0.015 at the configured prices; a typical run stays near $0.005. The three-call limit, disabled retries, timeout, and input bound are unchanged.
+
+### Added
+
+- `OpenAIClient` now records token usage for every completed request, including cut-off and invalid replies, so spent tokens appear in the usage history. Before this change, usage was lost when parsing failed.
+- A reply cut off by the output limit raises a clear `AIOutputError` naming the stage and the limit; schema mismatches raise a short error instead of a raw JSON dump. Neither is retried.
+- The client calls `responses.create` with the stage's strict JSON schema and validates the reply itself; the requested schema is unchanged from the former `responses.parse` call.
+- Added a shared prompt rule asking all three agents for compact reports: at most four items per list, one short sentence per statement, and at most two evidence references per item.
+
+### Validation
+
+- `python -m pytest` (59 passed; 3 new fake-client tests for schema requests, cut-off replies, and invalid replies, each with recorded usage)
+- `python -m ruff check .`
+- No product API calls in testing. The failed live run used one call (roughly $0.001–0.002), which was not recorded because of the bug fixed here.
+
+### Next work
+
+- Repeat the single manually started live run on the sample to confirm all three stages fit and to record the first calibration point.
+
 ## 2026-12-04 - Pre-run API cost estimate and local usage history
 
 ### Added

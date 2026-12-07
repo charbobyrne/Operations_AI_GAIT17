@@ -1,5 +1,16 @@
 # Operations AI assisted development log
 
+## 2026-12-07 - Live-run output limit failure
+
+- **Assistant or tool:** Claude Code (Claude Opus 5.5) development agent.
+- **Objective:** Diagnose the first live run's `AnalystReportV1` JSON error and make live runs complete without hiding spent tokens.
+- **AI contribution:** Identified the 500-token output cut-off from the error position and SDK behavior; implemented the raised limit (after the developer chose it), cut-off and schema-error handling, usage recording on failure, the compact-report prompt rule, tests, and log entries.
+- **Decisions influenced:** Raise the output limit to the existing 1,000 ceiling instead of changing report schemas; record usage before validating replies; fail clearly with no retry.
+- **Files affected:** `app/ai/client.py`, `app/ai/stages.py`, `app/core/config.py`, `.env.example`, `tests/test_ai_safety.py`, and both logs.
+- **Verification:** 59 automated tests and Ruff, using fake clients only.
+- **Product OpenAI API usage:** The developer manually started one live run before this change; it made one bounded call that failed on the output limit. No product API calls were made during the fix or its tests.
+- **Human follow-up:** Run one manual live test on the sample data to confirm all three stages finish within 1,000 tokens.
+
 ## 2026-12-04 - Pre-run API cost estimate
 
 - **Assistant or tool:** Claude Code (Claude Opus 5.5) development agent.

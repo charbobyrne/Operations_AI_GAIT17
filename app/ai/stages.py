@@ -43,7 +43,9 @@ COMMON_RULES = """
 Use only the supplied JSON evidence. Never invent statistics, arrivals, staffing, capacity,
 bottlenecks, causal explanations, or business context. State missing inputs plainly. Keep the
 summary under 140 words. Warnings should be short and actionable. Set blocking true only when
-the proposed interpretation is unsafe or materially unsupported.
+the proposed interpretation is unsafe or materially unsupported. Keep the report compact so it
+fits the output limit: at most four items in any list, one short sentence per statement, at most
+two evidence references per item, and a few words in each "supports" field.
 """.strip()
 
 

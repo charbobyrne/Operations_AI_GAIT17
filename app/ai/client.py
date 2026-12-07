@@ -1,12 +1,17 @@
 from typing import Protocol, TypeVar
 
 from openai import OpenAI
-from pydantic import BaseModel
+from openai.lib._parsing._responses import type_to_text_format_param
+from pydantic import BaseModel, ValidationError
 
 from app.core.config import Settings
 from app.core.models import AIUsageRecord
 
 ResponseT = TypeVar("ResponseT", bound=BaseModel)
+
+
+class AIOutputError(RuntimeError):
+    """Raised when a model reply is cut off or does not match the stage schema."""
 
 
 class AIClient(Protocol):
@@ -26,7 +31,11 @@ class AIClient(Protocol):
 
 
 class OpenAIClient:
-    """OpenAI Responses API adapter with Pydantic structured outputs."""
+    """OpenAI Responses API adapter with Pydantic structured outputs.
+
+    Usage is recorded for every completed request, including replies that are cut off or fail
+    schema validation, so spent tokens are never hidden. Failures are raised, never retried.
+    """
 
     def __init__(self, settings: Settings) -> None:
         if not settings.openai_api_key:
@@ -64,18 +73,36 @@ class OpenAIClient:
 
         model = self.settings.openai_model_critic if critic else self.settings.openai_model_primary
         self.call_count += 1
-        response = self.client.responses.parse(
+        response = self.client.responses.create(
             model=model,
             instructions=instructions,
             input=payload,
-            text_format=response_type,
+            text={"format": type_to_text_format_param(response_type)},
             max_output_tokens=self.settings.openai_max_output_tokens,
         )
-        parsed = response.output_parsed
-        if parsed is None:
-            raise RuntimeError(f"OpenAI returned no structured result for the {task} stage.")
+        self._record_usage(task, model, response)
 
-        usage = response.usage
+        incomplete = getattr(response, "incomplete_details", None)
+        if getattr(response, "status", None) == "incomplete" or incomplete is not None:
+            reason = getattr(incomplete, "reason", None) or "unknown reason"
+            if reason == "max_output_tokens":
+                raise AIOutputError(
+                    f"The {task} stage reached the {self.settings.openai_max_output_tokens}-token "
+                    "output limit before finishing its report. The run was stopped; no further "
+                    "calls were made."
+                )
+            raise AIOutputError(f"The {task} stage returned an incomplete reply ({reason}).")
+
+        try:
+            return response_type.model_validate_json(response.output_text)
+        except ValidationError as error:
+            raise AIOutputError(
+                f"The {task} stage returned a report that does not match its schema "
+                f"({error.error_count()} validation error(s)). The run was stopped."
+            ) from error
+
+    def _record_usage(self, task: str, model: str, response: object) -> None:
+        usage = getattr(response, "usage", None)
         self.usage_records.append(
             AIUsageRecord(
                 task=task,
@@ -85,4 +112,3 @@ class OpenAIClient:
                 total_tokens=getattr(usage, "total_tokens", 0) if usage else 0,
             )
         )
-        return parsed
