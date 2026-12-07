@@ -18,10 +18,11 @@ from app.ai.stages import (
     run_placeholder_stages,
 )
 from app.analysis.distributions import build_distribution_analysis
+from app.analysis.operations import apply_operational_inputs
 from app.analysis.statistics import analyze_duration_column
 from app.core.config import Settings
 from app.core.grounding import enforce_final_report_grounding
-from app.core.models import AIUsageRecord, PipelineResult
+from app.core.models import AIUsageRecord, OperationalInputs, PipelineResult
 
 USAGE_HISTORY_PATH = Path(__file__).resolve().parents[2] / "output" / "usage_history.jsonl"
 
@@ -31,9 +32,11 @@ def run_pipeline(
     column: str,
     unit: str,
     ai_client: AIClient | None = None,
+    inputs: OperationalInputs | None = None,
 ) -> PipelineResult:
     evidence = analyze_duration_column(frame, column, unit)
     evidence, visualizations = build_distribution_analysis(frame, column, evidence)
+    evidence = apply_operational_inputs(evidence, inputs)
     if ai_client is None:
         analyst_report, interpreter_report, final_report = run_placeholder_stages(evidence)
         usage = []
@@ -65,11 +68,13 @@ def estimate_pipeline_cost(
     unit: str,
     settings: Settings,
     history_path: Path = USAGE_HISTORY_PATH,
+    inputs: OperationalInputs | None = None,
 ) -> CostEstimate:
     """Estimate a live run's tokens and cost without calling any model."""
 
     evidence = analyze_duration_column(frame, column, unit)
     evidence, _ = build_distribution_analysis(frame, column, evidence)
+    evidence = apply_operational_inputs(evidence, inputs)
     analyst, interpreter, final_report = run_placeholder_stages(evidence)
     return estimate_run_cost(
         evidence, analyst, interpreter, final_report, settings, load_usage_history(history_path)

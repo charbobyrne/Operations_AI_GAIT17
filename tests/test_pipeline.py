@@ -102,7 +102,7 @@ def test_pipeline_returns_three_stages() -> None:
     assert result.final_report.schema_version == "1.0"
     assert result.analyst_report.schema_version == "1.0"
     assert result.interpreter_report.schema_version == "1.0"
-    assert "no bottleneck conclusion" in result.interpreter.summary
+    assert "no bottleneck conclusion" in result.interpreter.summary.lower()
 
 
 def test_pipeline_runs_all_ai_stages_and_records_usage() -> None:

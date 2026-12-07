@@ -1,5 +1,30 @@
 # Operations AI development log
 
+## 2026-12-07 - Optional arrival rate and resource inputs
+
+### Why
+
+- Every run ended as `needs_more_information` because "arrival rate" and "number of resources" were a fixed default with no way to supply them.
+- The developer decided to finish the remaining work without waiting on teammate review, because teammates' availability is uncertain and the deadline is close.
+
+### Added
+
+- Optional **Arrival rate (per hour)** and **Number of resources** fields in the analysis workspace. Changing them resets the token-allowance approval.
+- `OperationalInputs` model and `app/analysis/operations.py`: computes the inputs still missing and offered utilization (arrival rate x mean duration / resources, with seconds/minutes/hours converted), deterministically. A known fact flags utilization at or above 100%.
+- With both inputs, the Offline report reaches `ready_for_simulation_input` and cites `offered_utilization`. The executive view shows the utilization.
+- The shared prompt rules say the inputs are user-supplied and forbid deriving waiting times or queue lengths. This adds about 40 input tokens per call.
+
+### Validation
+
+- `python -m pytest` (88 passed; new tests for missing-input lists, unit conversion, input bounds, ready and overloaded Offline reports, and the estimate)
+- `python -m ruff check .`
+- Checked in the running app in Offline mode: 60 arrivals per hour and 5 resources on the call-center sample gave "Ready for simulation input" and 72.5% utilization.
+- No API calls.
+
+### Next work
+
+- One manual live run with both inputs, to confirm the models report the ready status and quote utilization without deriving other queue metrics.
+
 ## 2026-12-07 - Second live run reviewed; overclaim false positives fixed
 
 ### Live run result

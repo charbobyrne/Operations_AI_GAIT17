@@ -50,6 +50,8 @@ evidence, such as excluded_percent. Call the top-ranked distribution the leading
 A KS p-value from parameters fitted to the same sample cannot confirm a fit, so never describe a
 fit as strong, confirmed, or proven, and never set evidence_strength above
 evidence.leading_fit_support.
+operational_inputs are supplied by the user, not measured; say so when you use them. Quote
+offered_utilization as given and do not derive waiting times or queue lengths from it.
 """.strip()
 
 
@@ -223,6 +225,47 @@ def run_placeholder_stages(
         field_path="distribution_fits[0]",
         supports="The leading candidate is ranked by deterministic fit diagnostics.",
     )
+    missing = list(evidence.missing_information)
+    if missing:
+        inputs_ref = missing_ref
+        inputs_observation = AnalystObservation(
+            observation_id="operational_inputs_missing",
+            category="limitation",
+            statement="Service durations alone do not establish capacity or bottlenecks.",
+            qualification="Arrival rate and resource count are required.",
+            evidence=[missing_ref],
+        )
+        inputs_summary = "No bottleneck conclusion can be made from service times alone."
+        conclusion_id = "capacity_not_determined"
+        conclusion_statement = "Capacity and bottlenecks cannot be determined from service times alone."
+        action_id = "collect_operational_inputs"
+        action_text = "Collect the missing arrival-rate and resource-count inputs."
+        action_rationale = "They are required before simulation or capacity conclusions are supported."
+    else:
+        inputs_ref = EvidenceReference(
+            source="evidence",
+            field_path="offered_utilization",
+            supports="Computed from user-supplied arrival rate and resources.",
+        )
+        utilization = evidence.offered_utilization or 0.0
+        inputs_observation = AnalystObservation(
+            observation_id="offered_utilization",
+            category="descriptive",
+            statement=f"Offered utilization is {utilization:.1%} with the supplied inputs.",
+            qualification="Arrival rate and resource count are user-supplied, not measured.",
+            evidence=[inputs_ref],
+        )
+        inputs_summary = (
+            "With the supplied inputs, demand meets or exceeds capacity, so the queue would grow."
+            if utilization >= 1
+            else "The supplied arrival rate and resources are below full utilization."
+        )
+        conclusion_id = "utilization_from_supplied_inputs"
+        conclusion_statement = f"Offered utilization is {utilization:.1%} under the user-supplied inputs."
+        action_id = "confirm_simulation_inputs"
+        action_text = "Confirm the supplied arrival rate and resource count before simulation."
+        action_rationale = "They are user-supplied and drive every capacity result."
+
     analyst = AnalystReportV1(
         analysis_status=AnalysisStatus.READY,
         data_quality_summary=(
@@ -239,13 +282,7 @@ def run_placeholder_stages(
                 ),
                 evidence=[statistics_ref],
             ),
-            AnalystObservation(
-                observation_id="operational_inputs_missing",
-                category="limitation",
-                statement="Service durations alone do not establish capacity or bottlenecks.",
-                qualification="Arrival rate and resource count are required.",
-                evidence=[missing_ref],
-            ),
+            inputs_observation,
         ],
         distribution_assessment=AnalystDistributionAssessment(
             selected_candidate=fit.label if fit else None,
@@ -257,7 +294,11 @@ def run_placeholder_stages(
             ),
             evidence=[fit_ref] if fit else [],
         ),
-        limitations=["Operational conclusions require arrival and resource information."],
+        limitations=[
+            "Operational conclusions require arrival and resource information."
+            if missing
+            else "Arrival rate and resource count are user-supplied, not measured."
+        ],
         missing_fields=evidence.missing_information,
         warnings=["Offline mode used deterministic analyst composition."],
     )
@@ -267,40 +308,43 @@ def run_placeholder_stages(
         else " No reliable distribution ranking was produced for this sample."
     )
     interpreter = InterpreterReportV1(
-        interpretation_status=InterpretationStatus.NEEDS_MORE_INFORMATION,
+        interpretation_status=(
+            InterpretationStatus.NEEDS_MORE_INFORMATION if missing else InterpretationStatus.READY
+        ),
         summary=(
             f"The mean observed duration is {evidence.statistics.mean:.2f} "
-            f"{evidence.unit}.{fit_summary} no bottleneck conclusion can be made from service "
-            "times alone."
+            f"{evidence.unit}.{fit_summary} {inputs_summary}"
         ),
         conclusions=[
             InterpreterConclusion(
-                conclusion_id="capacity_not_determined",
-                statement="Capacity and bottlenecks cannot be determined from service times alone.",
-                source_observation_ids=["operational_inputs_missing"],
-                required_inputs=evidence.missing_information,
-                evidence=[missing_ref],
+                conclusion_id=conclusion_id,
+                statement=conclusion_statement,
+                source_observation_ids=[inputs_observation.observation_id],
+                required_inputs=missing,
+                evidence=[inputs_ref],
             )
         ],
-        required_operational_inputs=evidence.missing_information,
+        required_operational_inputs=missing,
         unsupported_questions=[
             "Where is the bottleneck?",
             "How many resources are required?",
         ],
         recommended_next_actions=[
             InterpreterNextAction(
-                action_id="collect_operational_inputs",
+                action_id=action_id,
                 priority=RecommendationPriority.HIGH,
-                action="Collect arrival-rate and resource-count inputs.",
-                rationale="These inputs are required before capacity conclusions are supported.",
-                source_conclusion_ids=["capacity_not_determined"],
+                action=action_text,
+                rationale=action_rationale,
+                source_conclusion_ids=[conclusion_id],
             )
         ],
         warnings=["Offline mode used deterministic interpreter composition."],
     )
     validate_stage_lineage(analyst, interpreter)
     final_report = FinalReportV1(
-        run_status=RunStatus.NEEDS_MORE_INFORMATION,
+        run_status=(
+            RunStatus.NEEDS_MORE_INFORMATION if missing else RunStatus.READY_FOR_SIMULATION_INPUT
+        ),
         executive_summary=interpreter.summary,
         data_quality=DataQualityConclusion(
             usable_for_descriptive_analysis=evidence.row_count_valid > 0,
@@ -334,11 +378,11 @@ def run_placeholder_stages(
         warnings=["Offline mode used deterministic report composition; no model critique ran."],
         recommendations=[
             ReportRecommendation(
-                recommendation_id="collect_operational_inputs",
+                recommendation_id=action_id,
                 priority=RecommendationPriority.HIGH,
-                action="Collect the missing arrival-rate and resource-count inputs.",
-                rationale="They are required before simulation or capacity conclusions are supported.",
-                evidence=[missing_ref],
+                action=action_text,
+                rationale=action_rationale,
+                evidence=[inputs_ref],
             )
         ],
         graph_captions=[

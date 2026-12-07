@@ -17,6 +17,7 @@ from app.chat.client import DockerModelRunnerClient
 from app.chat.models import ChatMessage
 from app.chat.service import ReportChatService
 from app.core.config import get_settings
+from app.core.models import OperationalInputs
 from app.data.csv_loader import CSVValidationError, candidate_numeric_columns, load_csv
 from app.orchestration.pipeline import (
     estimate_pipeline_cost,
@@ -85,7 +86,8 @@ def render_cost_estimate(estimate, live: bool) -> None:
 def confirm_token_allowance(estimate, selection: tuple) -> bool:
     """Require explicit approval of one live run's token allowance before it can start.
 
-    The approval resets whenever the data, column, or unit changes, and after every live run.
+    The approval resets whenever the data, column, unit, or operational inputs change, and after
+    every live run.
     """
 
     calls = len(estimate.stages)
@@ -488,6 +490,31 @@ with st.expander("Analysis setup", expanded=st.session_state.pipeline_result is 
     available_modes = ["Offline"] + (["OpenAI"] if settings.openai_api_key else [])
     mode = control_right.selectbox("Pipeline mode", available_modes)
 
+    rate_column, resource_column = st.columns(2)
+    arrival_rate = rate_column.number_input(
+        "Arrival rate (per hour, optional)",
+        min_value=0.0,
+        value=None,
+        step=1.0,
+        help="Average number of new jobs per hour. Leave blank if unknown.",
+    )
+    resource_count = resource_column.number_input(
+        "Number of resources (optional)",
+        min_value=1,
+        max_value=10_000,
+        value=None,
+        step=1,
+        help="People or machines working in parallel. Leave blank if unknown.",
+    )
+    operational_inputs = OperationalInputs(
+        arrival_rate_per_hour=arrival_rate if arrival_rate else None,
+        resource_count=int(resource_count) if resource_count else None,
+    )
+    st.caption(
+        "Both inputs are needed for a report that is ready for simulation input. They are taken "
+        "as given and are not checked against the data."
+    )
+
     with st.expander(f"Preview · {data_label} · {len(data):,} rows", expanded=False):
         st.dataframe(data.head(25), width="stretch", hide_index=True)
 
@@ -500,7 +527,9 @@ with st.expander("Analysis setup", expanded=st.session_state.pipeline_result is 
 
     cost_estimate = None
     try:
-        cost_estimate = estimate_pipeline_cost(data, column, unit, settings)
+        cost_estimate = estimate_pipeline_cost(
+            data, column, unit, settings, inputs=operational_inputs
+        )
     except (AnalysisError, ValueError):
         st.caption("A cost estimate is unavailable until the selected column has valid durations.")
     if cost_estimate is not None:
@@ -509,7 +538,8 @@ with st.expander("Analysis setup", expanded=st.session_state.pipeline_result is 
     run_approved = True
     if mode == "OpenAI":
         run_approved = cost_estimate is not None and confirm_token_allowance(
-            cost_estimate, (data_label, len(data), column, unit)
+            cost_estimate,
+            (data_label, len(data), column, unit, arrival_rate, resource_count),
         )
 
     if st.button("Run analysis", type="primary", width="stretch", disabled=not run_approved):
@@ -526,6 +556,7 @@ with st.expander("Analysis setup", expanded=st.session_state.pipeline_result is 
                     column,
                     unit,
                     ai_client=ai_client,
+                    inputs=operational_inputs,
                 )
         except (AnalysisError, OpenAIError, RuntimeError, ValueError) as exc:
             messages.append(("error", f"Analysis failed: {exc}"))
@@ -583,7 +614,7 @@ row_two = st.columns(3)
 with row_one[0]:
     preview_card("executive", "Executive view",
                  "Review required" if blocked else "Needs more information"
-                 if report.missing_information else "Analysis complete",
+                 if report.missing_information else "Ready for simulation input",
                  report.grounding.summary if blocked else report.executive_summary[:180],
                  "Read the conclusion, required inputs, and recommended next actions.", result)
 with row_one[1]:
@@ -626,7 +657,16 @@ with st.container(key="detail_executive", border=True):
         st.markdown("#### Before making an operational claim")
         for missing in report.missing_information:
             st.markdown(f"- {missing.capitalize()}")
-        st.caption("Service times alone do not establish a bottleneck or resource requirement.")
+        supplied = evidence.operational_inputs
+        if evidence.offered_utilization is not None:
+            st.metric("Offered utilization", f"{evidence.offered_utilization:.1%}")
+            st.caption(
+                f"From your inputs: {supplied.arrival_rate_per_hour:g} arrivals per hour and "
+                f"{supplied.resource_count} resource(s). At or above 100%, the queue grows "
+                "without limit."
+            )
+        else:
+            st.caption("Service times alone do not establish a bottleneck or resource requirement.")
     if report.recommendations:
         st.markdown("#### Recommended next actions")
         for recommendation in report.recommendations:

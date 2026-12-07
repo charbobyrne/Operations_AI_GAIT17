@@ -1,5 +1,16 @@
 # Operations AI assisted development log
 
+## 2026-12-07 - Operational inputs
+
+- **Assistant or tool:** Claude Code (Claude Opus 5.5) development agent.
+- **Objective:** Let users supply the arrival rate and resource count so a run can reach `ready_for_simulation_input`.
+- **AI contribution:** Explained why every run reported missing information, then implemented the input model, deterministic utilization calculation, pipeline and Offline-report wiring, UI fields, prompt rule, and tests.
+- **Decisions influenced:** Keep utilization in `app/analysis`, never computed by a model; treat the inputs as user-supplied, not validated against the data; keep the status correction toward caution unchanged.
+- **Files affected:** `app/core/models.py`, `app/analysis/operations.py`, `app/orchestration/pipeline.py`, `app/ai/stages.py`, `ui/streamlit_app.py`, `tests/test_operational_inputs.py`, `tests/test_pipeline.py`, and both logs.
+- **Verification:** 88 automated tests and Ruff with fake clients only; an Offline run in the browser preview.
+- **Product OpenAI API usage:** None.
+- **Human follow-up:** Run one manual live test with both inputs.
+
 ## 2026-12-07 - Live run review and overclaim false positives
 
 - **Assistant or tool:** Claude Code (Claude Opus 5.5) development agent.

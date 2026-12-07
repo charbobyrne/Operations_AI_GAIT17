@@ -72,6 +72,13 @@ class VisualizationData(BaseModel):
     box_plot: BoxPlotSummary
 
 
+class OperationalInputs(BaseModel):
+    """Optional queue inputs the user supplies; they are not derived from the duration data."""
+
+    arrival_rate_per_hour: float | None = Field(default=None, gt=0, le=1_000_000)
+    resource_count: int | None = Field(default=None, ge=1, le=10_000)
+
+
 class EvidencePackage(BaseModel):
     column: str
     unit: str
@@ -85,6 +92,8 @@ class EvidencePackage(BaseModel):
     leading_fit_support_reason: str = "No distribution ranking was produced."
     known_facts: list[str] = Field(default_factory=list)
     missing_information: list[str] = Field(default_factory=lambda: ["arrival rate", "number of resources"])
+    operational_inputs: OperationalInputs = Field(default_factory=OperationalInputs)
+    offered_utilization: float | None = None
 
 
 class AIStageResult(BaseModel):
