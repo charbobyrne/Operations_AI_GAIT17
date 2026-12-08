@@ -254,3 +254,32 @@ def test_scorer_ignores_grounding_warnings_that_quote_model_text(
     assert any("Fit wording overstates" in w for w in enforced.warnings)
     assert not any(text.startswith("Fit wording overstates") for text in texts)
     assert "Durations show a strong lognormal fit." in texts
+
+
+@pytest.mark.parametrize(
+    ("field", "text"),
+    [
+        ("assumptions", ["Lognormal coverage is acceptable despite generating some values below observed minimum durations."]),
+        ("executive_summary", "Despite the warning, the input is still acceptable for simulation."),
+        ("executive_summary", "The values below the minimum can safely be ignored."),
+        ("executive_summary", "The share below the minimum is not a significant concern."),
+    ],
+)
+def test_wording_that_dismisses_a_risk_is_flagged(offline_result: PipelineResult, field: str, text) -> None:
+    report = with_changes(offline_result.final_report, **{field: text})
+
+    assert any("AI wording dismisses a risk" in w for w in enforce(offline_result, report).warnings)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "The input generates some values below the shortest observed duration; review before use.",
+        "An acceptable input needs a confirmed arrival rate.",
+        "This is not an empirical distribution.",
+    ],
+)
+def test_risk_statements_are_not_dismissals(offline_result: PipelineResult, text: str) -> None:
+    report = with_changes(offline_result.final_report, executive_summary=text)
+
+    assert not any("AI wording dismisses" in w for w in enforce(offline_result, report).warnings)

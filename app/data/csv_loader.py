@@ -51,7 +51,7 @@ def load_csv(contents: bytes) -> pd.DataFrame:
         raise CSVValidationError("The CSV has no data rows.")
     if frame.columns.empty:
         raise CSVValidationError("The CSV has no columns.")
-    return frame
+    return convert_clock_durations(frame)
 
 
 def candidate_numeric_columns(frame: pd.DataFrame) -> list[str]:
@@ -73,6 +73,53 @@ IDENTIFIER_WORDS = frozenset(["id", "ids", "no", "num", "number", "serial", "ref
 def _name_words(name: str) -> set[str]:
     spaced = re.sub(r"([a-z])([A-Z])", r"\1 \2", name)
     return {word.lower() for word in re.split(r"[^A-Za-z0-9]+", spaced) if word}
+
+
+# Phone, ERP and MES systems often export durations as clock text ("00:02:53"). Such a column is
+# converted to seconds so it can be analyzed. H:MM:SS is converted unless the name says it holds
+# a time of day; M:SS also needs a name that says it is a duration, since "12:30" could be a clock
+# time. Values that do not match stay as text and are excluded as non-numeric, as before.
+CLOCK_HMS = re.compile(r"^\s*(\d{1,3}):([0-5]\d):([0-5]\d(?:\.\d+)?)\s*$")
+CLOCK_MS = re.compile(r"^\s*(\d{1,3}):([0-5]\d(?:\.\d+)?)\s*$")
+CLOCK_SHARE = 0.9
+TIME_OF_DAY_WORDS = frozenset(
+    ["at", "clock", "start", "started", "begin", "end", "ended", "finish", "finished", "arrived",
+     "arrival", "opened", "closed", "logged", "placed", "called", "answered", "submitted",
+     "timestamp", "date", "datetime", "check"]
+)
+
+
+def _clock_seconds(value: object, pattern: re.Pattern) -> float | None:
+    match = pattern.match(value) if isinstance(value, str) else None
+    if not match:
+        return None
+    parts = [float(part) for part in match.groups()]
+    return sum(part * 60**power for power, part in enumerate(reversed(parts)))
+
+
+def convert_clock_durations(frame: pd.DataFrame) -> pd.DataFrame:
+    """Clock-text duration columns become seconds; their names are kept in attrs."""
+
+    converted = []
+    for column in frame.columns:
+        if frame[column].dtype != object:
+            continue
+        words = _name_words(str(column))
+        if words & TIME_OF_DAY_WORDS:
+            continue
+        text = frame[column].dropna().astype(str)
+        text = text[text.str.strip() != ""]
+        if text.empty:
+            continue
+        patterns = [CLOCK_HMS] + ([CLOCK_MS] if words & DURATION_WORDS else [])
+        for pattern in patterns:
+            if text.str.match(pattern).mean() >= CLOCK_SHARE:
+                seconds = frame[column].map(lambda value, p=pattern: _clock_seconds(value, p))
+                frame[column] = seconds.where(seconds.notna(), frame[column]).infer_objects()
+                converted.append(str(column))
+                break
+    frame.attrs["clock_columns"] = converted
+    return frame
 
 
 def _is_identifier(frame: pd.DataFrame, column: str) -> bool:

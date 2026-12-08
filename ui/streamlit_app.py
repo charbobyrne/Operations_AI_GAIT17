@@ -171,7 +171,11 @@ def current_operational_inputs(arrival_rate: float | None, resource_count: int |
     sources = st.session_state.input_sources
     notes = st.session_state.input_notes
     has_rate, has_resources = bool(arrival_rate), bool(resource_count)
+    # The busiest hour belongs to the derived arrival rate; a typed or example rate drops it.
+    peak = st.session_state.input_peak if sources.get("arrival_rate") == "derived" else None
     return OperationalInputs(
+        peak_hour=peak[0] if peak and has_rate else None,
+        peak_arrival_rate_per_hour=peak[1] if peak and has_rate else None,
         arrival_rate_per_hour=arrival_rate if has_rate else None,
         resource_count=int(resource_count) if has_resources else None,
         arrival_rate_source=sources.get("arrival_rate", "entered"),
@@ -194,6 +198,11 @@ def apply_column_suggestions(review, suggestion, candidates: list[str]) -> None:
     if suggestion.arrival_rate_per_hour:
         st.session_state.arrival_rate_input = float(suggestion.arrival_rate_per_hour)
         st.session_state.input_sources = {**st.session_state.input_sources, "arrival_rate": "derived"}
+        st.session_state.input_peak = (
+            (suggestion.peak_hour, suggestion.peak_arrival_rate_per_hour)
+            if suggestion.peak_arrival_rate_per_hour
+            else None
+        )
         st.session_state.input_notes = {
             **st.session_state.input_notes, "arrival_rate": suggestion.arrival_rate_note
         }
@@ -496,6 +505,65 @@ def render_box_summary(result) -> None:
     )
 
 
+def render_simulation_inputs(evidence, report) -> None:
+    """Copy-ready service-time inputs, built by code from the fitted parameters."""
+
+    if not report.grounding.passed:
+        st.error("Review required: the report was blocked, so no input is offered for use.")
+    elif report.missing_information:
+        st.warning(
+            "Not ready for simulation input. Still needed: "
+            + "; ".join(report.missing_information)
+            + ". The expressions below are shown for review only."
+        )
+    else:
+        st.success("Ready for simulation input. Review the cautions before use.")
+    if not evidence.simulation_inputs:
+        st.info("No candidate distribution was fitted, so there is no expression to offer.")
+        return
+    st.markdown(
+        f'<div class="section-note">Each expression returns one service time in '
+        f"<b>{escape(evidence.unit)}</b>; convert it if your model uses another time unit. "
+        "Arena's order is WEIB(beta, alpha), GAMM(beta, alpha), and LOGN(mean, standard "
+        "deviation). Numbers are rounded to four significant figures.</div>",
+        unsafe_allow_html=True,
+    )
+    for spec in evidence.simulation_inputs:
+        with st.container(border=True):
+            role = "Leading candidate" if spec.rank == 1 else "Alternative"
+            st.markdown(f"#### {role}: {spec.label}")
+            st.caption(spec.caution)
+            moments, code = st.columns([1, 1.4])
+            with moments:
+                st.dataframe(
+                    pd.DataFrame(
+                        {
+                            "Quantity": [
+                                f"Mean ({spec.unit})", f"Std. deviation ({spec.unit})",
+                                f"Median ({spec.unit})", *spec.parameters,
+                            ],
+                            "Value": [
+                                spec.mean, spec.standard_deviation, spec.median,
+                                *spec.parameters.values(),
+                            ],
+                        }
+                    ),
+                    hide_index=True,
+                    width="stretch",
+                    column_config={"Value": st.column_config.NumberColumn(format="%.4g")},
+                )
+            with code:
+                st.markdown("**Arena expression**")
+                st.code(spec.arena, language=None)
+                st.markdown("**Python (NumPy, SimPy)**")
+                st.code(
+                    "import numpy as np\n"
+                    "rng = np.random.default_rng()\n"
+                    f"service_time = {spec.numpy}  # {spec.unit}",
+                    language="python",
+                )
+
+
 def render_fit_comparison(evidence) -> None:
     if not evidence.distribution_fits:
         st.info("This sample is too small or too uniform for a meaningful candidate-fit ranking.")
@@ -576,6 +644,7 @@ for key, default in {
     "input_preset": CHOOSE_PRESET,
     "input_sources": {},
     "input_notes": {},
+    "input_peak": None,
     "duration_unit": "seconds",
 }.items():
     if key not in st.session_state:
@@ -690,11 +759,18 @@ with st.expander("Analysis setup", expanded=st.session_state.pipeline_result is 
             else default_duration_column(data, candidates)
         )
         named_unit = unit_from_name(st.session_state.duration_column)
+        if st.session_state.duration_column in data.attrs.get("clock_columns", []):
+            named_unit = "seconds"  # clock text is converted to seconds, whatever the name says
         if named_unit in UNITS:
             st.session_state.duration_unit = named_unit
     control_left, control_middle, control_right = st.columns([2, 1, 1])
     column = control_left.selectbox("Duration column", candidates, key="duration_column")
     unit = control_middle.selectbox("Unit", UNITS, key="duration_unit")
+    if column in data.attrs.get("clock_columns", []):
+        st.info(
+            f"'{column}' holds clock-style durations (such as 00:02:53); they were converted to "
+            "seconds. Keep the unit as seconds."
+        )
     available_modes = ["Offline"] + (["OpenAI"] if settings.openai_api_key else [])
     mode = control_right.selectbox("Pipeline mode", available_modes)
     if mode == "OpenAI":
@@ -850,7 +926,7 @@ fifth.metric("Mean", f"{evidence.statistics.mean:.2f}")
 section = st.session_state.active_section
 st.markdown("### Your report at a glance")
 st.caption("Hover for a full-size preview here. Click to open, scroll, and explore the category.")
-row_one = st.columns(2)
+row_one = st.columns(3)
 row_two = st.columns(3)
 with row_one[0]:
     preview_card("executive", "Executive view",
@@ -864,6 +940,13 @@ with row_one[1]:
                  f"{len(evidence.distribution_fits)} candidate distributions compared.",
                  "Explore observed durations, density curves, cumulative fit, and rankings.", result,
                  chart=lambda: render_distribution_chart(result, compact=True))
+with row_one[2]:
+    leader_input = evidence.simulation_inputs[0] if evidence.simulation_inputs else None
+    preview_card("simulation", "Simulation input",
+                 leader_input.arena if leader_input else "No fitted input",
+                 "Not ready: see missing information." if report.missing_information
+                 else "Ready to paste into a simulation model.",
+                 "Copy Arena or Python expressions, with the fitted mean and spread.", result)
 with row_two[0]:
     preview_card("quality", "Data quality", f"{evidence.row_count_valid:,} valid rows",
                  f"{evidence.exclusions.total:,} excluded from {evidence.row_count_original:,} inputs.",
@@ -954,6 +1037,10 @@ with st.container(key="detail_distribution", border=True):
                     "ΔAIC": st.column_config.NumberColumn(format="%.2f"),
                 },
             )
+
+with st.container(key="detail_simulation", border=True):
+    section_header("simulation", "Simulation input")
+    render_simulation_inputs(evidence, report)
 
 with st.container(key="detail_quality", border=True):
     section_header("quality", "Data quality")

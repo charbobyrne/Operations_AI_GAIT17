@@ -153,6 +153,78 @@ def semicolon_export(rng: np.random.Generator) -> str:
     return "\n".join(rows) + "\n"
 
 
+# The second set uses its own seed, so adding it leaves the first eight files unchanged.
+SECOND_SEED = 2027
+
+
+def changeover_minimum(rng: np.random.Generator) -> pd.DataFrame:
+    """Line changeovers: a hard 25-minute minimum plus a gamma tail, so fits through 0 strain."""
+
+    n = 240
+    return pd.DataFrame(
+        {
+            "changeover_id": [f"CO-{index:04d}" for index in range(1, n + 1)],
+            "line": rng.choice(["L1", "L2", "L3"], n),
+            "started": arrival_times(rng, "2026-05-04 06:00:00", 1.5, n),
+            "changeover_min": np.round(25.0 + rng.gamma(2.0, 6.0, n), 1),
+        }
+    )
+
+
+def call_log_clock_text(rng: np.random.Generator) -> pd.DataFrame:
+    """A phone-system export: talk time as HH:MM:SS text and a seconds column next to it."""
+
+    n = 500
+    seconds = np.round(rng.lognormal(np.log(240.0), 0.5, n)).astype(int)
+    clock = [f"{s // 3600:02d}:{s % 3600 // 60:02d}:{s % 60:02d}" for s in seconds]
+    return pd.DataFrame(
+        {
+            "call_id": np.arange(700_001, 700_001 + n),
+            "agent": rng.choice([f"AG{index}" for index in range(1, 13)], n),
+            "answered_at": arrival_times(rng, "2026-06-01 08:00:00", 40.0, n),
+            "talk_time": clock,
+            "wrap_seconds": np.round(rng.gamma(3.0, 10.0, n)).astype(int),
+        }
+    )
+
+
+def teller_whole_minutes(rng: np.random.Generator) -> pd.DataFrame:
+    """Bank tellers: service recorded in whole minutes only, so the data have heavy ties."""
+
+    n = 800
+    return pd.DataFrame(
+        {
+            "ticket": np.arange(1, n + 1),
+            "window": rng.choice(["W1", "W2", "W3", "W4"], n),
+            "called_at": arrival_times(rng, "2026-07-06 09:00:00", 30.0, n),
+            "service_min": np.maximum(1, np.round(rng.gamma(3.0, 2.2, n))).astype(int),
+        }
+    )
+
+
+def kitchen_lunch_peak(rng: np.random.Generator) -> pd.DataFrame:
+    """A restaurant kitchen over 14 days: steady prep times, but arrivals peak sharply at lunch."""
+
+    rows = []
+    for day in range(14):
+        opening = pd.Timestamp("2026-08-03 10:00:00") + pd.Timedelta(days=int(day))
+        # Ten open hours: 8 orders per hour, except 60 per hour from 12:00 to 13:00.
+        for hour, per_hour in enumerate([8, 8, 60, 8, 8, 8, 8, 8, 8, 8]):
+            count = rng.poisson(per_hour)
+            minutes = np.sort(rng.uniform(0, 60, count))
+            for minute in minutes:
+                rows.append(opening + pd.Timedelta(hours=int(hour), minutes=float(minute)))
+    n = len(rows)
+    return pd.DataFrame(
+        {
+            "order_no": np.arange(1, n + 1),
+            "placed_at": pd.Series(rows).dt.floor("s"),
+            "cook": rng.choice(["C1", "C2", "C3"], n),
+            "prep_min": np.round(rng.lognormal(np.log(6.0), 0.35, n), 2),
+        }
+    )
+
+
 def main() -> None:
     rng = np.random.default_rng(SEED)
     OUTPUT.mkdir(parents=True, exist_ok=True)
@@ -168,7 +240,16 @@ def main() -> None:
     for name, frame in frames.items():
         frame.to_csv(OUTPUT / f"{name}.csv", index=False)
     (OUTPUT / "european_semicolon_export.csv").write_text(semicolon_export(rng), encoding="utf-8")
-    print(f"Wrote {len(frames) + 1} scenarios to {OUTPUT}")
+    second = np.random.default_rng(SECOND_SEED)
+    more = {
+        "changeover_minimum_minutes": changeover_minimum(second),
+        "call_log_clock_text": call_log_clock_text(second),
+        "teller_whole_minutes": teller_whole_minutes(second),
+        "kitchen_lunch_peak": kitchen_lunch_peak(second),
+    }
+    for name, frame in more.items():
+        frame.to_csv(OUTPUT / f"{name}.csv", index=False)
+    print(f"Wrote {len(frames) + 1 + len(more)} scenarios to {OUTPUT}")
 
 
 if __name__ == "__main__":

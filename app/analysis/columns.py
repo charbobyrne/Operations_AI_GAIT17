@@ -9,6 +9,7 @@ import warnings
 
 import pandas as pd
 from pydantic import BaseModel
+from scipy import stats
 
 from app.core.ai_contracts import ColumnContext, ColumnProfile, ColumnReviewV1
 
@@ -18,6 +19,11 @@ EXAMPLES_PER_COLUMN = 3
 MAX_CELL_CHARACTERS = 40
 MAX_NOTE_CHARACTERS = 500
 MIN_ARRIVALS = 2
+# An average rate hides a rush hour. The busiest hour of the day is reported when it is at least
+# 1.5 times the average and too high to be chance: a Poisson test against the average rate, with
+# the threshold divided by 24 because the busiest of 24 hours is being picked.
+PEAK_RATIO = 1.5
+PEAK_PVALUE = 0.001
 
 
 def _cell(value: object) -> str:
@@ -72,6 +78,26 @@ class SuggestedInputs(BaseModel):
     # The caveat behind each estimate, kept apart so it can travel with that value into a report.
     arrival_rate_note: str | None = None
     resource_count_note: str | None = None
+    peak_arrival_rate_per_hour: float | None = None
+    peak_hour: int | None = None
+
+
+def busiest_hour(times: pd.Series) -> tuple[int, float] | None:
+    """The hour of day whose arrival rate clearly exceeds the average, with that rate; else None."""
+
+    hours = times.dt.floor("h")
+    span = pd.date_range(hours.min(), hours.max(), freq="h")
+    if len(span) < 2:
+        return None
+    counts = hours.value_counts().reindex(span, fill_value=0)
+    by_hour = counts.groupby(counts.index.hour)
+    means, totals, observed = by_hour.mean(), by_hour.sum(), by_hour.size()
+    peak = int(means.idxmax())
+    average = float(counts.mean())
+    chance = stats.poisson.sf(int(totals[peak]) - 1, average * int(observed[peak]))
+    if means[peak] < PEAK_RATIO * average or chance >= PEAK_PVALUE / 24:
+        return None
+    return peak, round(float(means[peak]), 4)
 
 
 def estimate_inputs_from_columns(
@@ -95,6 +121,13 @@ def estimate_inputs_from_columns(
                 f"{span_hours:,.1f} hours. This averages over the whole period, including quiet "
                 "hours."
             )
+            peak = busiest_hour(times)
+            if peak:
+                suggestion.peak_hour, suggestion.peak_arrival_rate_per_hour = peak
+                suggestion.arrival_rate_note += (
+                    f" Arrivals peak from {peak[0]:02d}:00 to {(peak[0] + 1) % 24:02d}:00 at "
+                    f"{peak[1]:g} per hour."
+                )
             suggestion.notes.append(suggestion.arrival_rate_note)
         else:
             suggestion.notes.append(

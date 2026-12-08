@@ -6,6 +6,7 @@ import numpy as np
 import pandas as pd
 from scipy import stats
 
+from app.analysis.simulation_input import build_simulation_inputs
 from app.analysis.statistics import format_number
 from app.core.models import (
     BoxPlotSummary,
@@ -29,6 +30,33 @@ DISTRIBUTIONS = (
 def _valid_values(frame: pd.DataFrame, column: str) -> np.ndarray:
     numeric = pd.to_numeric(frame[column], errors="coerce").astype(float)
     return numeric[numeric.gt(0) & np.isfinite(numeric)].to_numpy(dtype=float)
+
+
+# Durations recorded in whole steps (for example whole minutes) have heavy ties. The KS check
+# assumes continuous data, so ties make it reject a correct model. When most values repeat and all
+# sit on a common step, each value is spread evenly within its step (fixed seed) before fitting
+# and checking, the standard treatment for rounded measurements.
+TIE_SHARE_FOR_ROUNDING = 0.5
+ROUNDING_SEED = 2026
+
+
+def recording_step(values: np.ndarray) -> float | None:
+    """The step durations were recorded in, when heavy ties show they were rounded; else None."""
+
+    unique = np.unique(values)
+    if len(unique) < 2 or 1 - len(unique) / len(values) < TIE_SHARE_FOR_ROUNDING:
+        return None
+    # Decimal values carry float noise (0.01 arrives as 0.00999...); keep 10 significant figures.
+    step = float(f"{np.min(np.diff(unique)):.10g}")
+    multiples = (unique - unique[0]) / step
+    return step if np.allclose(multiples, np.round(multiples), atol=1e-6) else None
+
+
+def spread_within_step(values: np.ndarray, step: float) -> np.ndarray:
+    """Each value spread uniformly over its rounding interval; values stay positive."""
+
+    spread = values + np.random.default_rng(ROUNDING_SEED).uniform(-step / 2, step / 2, len(values))
+    return np.where(spread > 0, spread, values)
 
 
 def _fit_candidates(values: np.ndarray) -> list[tuple[DistributionFitResult, object, Sequence[float]]]:
@@ -185,7 +213,8 @@ def build_distribution_analysis(
     evidence: EvidencePackage,
 ) -> tuple[EvidencePackage, VisualizationData]:
     values = _valid_values(frame, column)
-    fitted = _fit_candidates(values)
+    step = recording_step(values)
+    fitted = _fit_candidates(spread_within_step(values, step) if step else values)
     fits = [result for result, _, _ in fitted]
 
     x_min = max(0.0, float(values.min()) * 0.8)
@@ -213,6 +242,12 @@ def build_distribution_analysis(
     support, reason = assess_leading_fit(fits, len(values))
     box_plot = _box_plot(values)
     facts = list(evidence.known_facts)
+    if step:
+        facts.append(
+            f"Durations are recorded in steps of {step:g} {evidence.unit} "
+            f"({len(np.unique(values))} distinct values), so each value was spread evenly within "
+            "its step before fitting and the goodness-of-fit check."
+        )
     if box_plot.outlier_count:
         facts.append(
             f"{box_plot.outlier_count} valid observations lie outside the box-plot fences "
@@ -226,7 +261,12 @@ def build_distribution_analysis(
                 "leading_fit_support": support,
                 "leading_fit_support_reason": reason,
                 "outlier_count": box_plot.outlier_count,
+                "recording_step": step,
                 "known_facts": facts,
+                "simulation_inputs": build_simulation_inputs(
+                    fits, evidence.unit, len(values), MIN_FIT_SAMPLE, KS_REJECT_PVALUE,
+                    float(values.min()), step,
+                ),
             }
         ),
         VisualizationData(

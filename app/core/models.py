@@ -38,6 +38,22 @@ class DistributionFitResult(BaseModel):
     rank: int = 0
 
 
+class SimulationInputSpec(BaseModel):
+    """A fitted candidate restated for simulation tools; built by code, never by a model."""
+
+    rank: int
+    distribution: str
+    label: str
+    unit: str
+    mean: float
+    standard_deviation: float
+    median: float
+    parameters: dict[str, float]
+    arena: str
+    numpy: str
+    caution: str
+
+
 class HistogramBin(BaseModel):
     start: float
     end: float
@@ -93,6 +109,9 @@ class OperationalInputs(BaseModel):
     arrival_rate_source: InputSource = "entered"
     resource_count_source: InputSource = "entered"
     notes: list[InputNote] = Field(default_factory=list, max_length=2)
+    # The busiest hour of the day, when the file's timestamps show a clear rush; derived only.
+    peak_arrival_rate_per_hour: float | None = Field(default=None, gt=0, le=1_000_000)
+    peak_hour: int | None = Field(default=None, ge=0, le=23)
 
 
 class EvidencePackage(BaseModel):
@@ -111,6 +130,9 @@ class EvidencePackage(BaseModel):
     operational_inputs: OperationalInputs = Field(default_factory=OperationalInputs)
     offered_utilization: float | None = None
     outlier_count: int = 0
+    recording_step: float | None = None
+    peak_offered_utilization: float | None = None
+    simulation_inputs: list[SimulationInputSpec] = Field(default_factory=list, max_length=2)
 
 
 class AIStageResult(BaseModel):

@@ -1,5 +1,56 @@
 # Operations AI assisted development log
 
+## 2026-12-07 - Below-minimum warning in the report; dismissal check
+
+- **Assistant or tool:** Claude Code (Claude Opus 5.5) development agent.
+- **Objective:** Stop the AI from calling the below-minimum warning acceptable, as it did in the live changeover rerun.
+- **AI contribution:** Implemented the report warning, the prompt rule, the grounding and scorer check, the repeat topic and tests; updated the checks doc and both logs.
+- **Decisions influenced:** A dismissal adds a warning rather than removing text; only the engineer accepts a risk.
+- **Files affected:** `app/core/report_builder.py`, `app/core/grounding.py`, `app/evaluation/cases.py`, `app/ai/stages.py`, `tests/test_grounding.py`, `tests/test_dataset_fixes.py`, the checks doc and both logs.
+- **Verification:** 233 automated tests and Ruff, offline; an offline run of all sample files; rescoring a saved live report; one manually initiated live rerun of the changeover scenario (clean score).
+- **Product OpenAI API usage:** Yes, for the rerun only: 1 bounded run of two calls on gpt-4.1-mini, no retries, 4,702 input and 375 output tokens, about $0.0025. The fix and tests used no API credits.
+- **Human follow-up:** None for this item.
+
+## 2026-12-07 - Fixes for the four High dataset findings
+
+- **Assistant or tool:** Claude Code (Claude Opus 5.5) development agent.
+- **Objective:** Fix the High findings from the P1 dataset checks: clock-text durations, rounded data and KS, fits below the observed minimum, and peak arrivals.
+- **AI contribution:** Designed and implemented the four fixes, their tests, and the offline check across all sample files; updated the checks doc and both logs.
+- **Decisions influenced:** Warn about the peak rather than block ready; a sample-size-aware threshold for the below-minimum warning; M:SS text is converted only in duration-named columns.
+- **Files affected:** `app/data/csv_loader.py`, `app/analysis/distributions.py`, `app/analysis/simulation_input.py`, `app/analysis/columns.py`, `app/analysis/operations.py`, `app/core/models.py`, `app/core/report_builder.py`, `ui/streamlit_app.py`, `tests/test_dataset_fixes.py`, the checks doc and both logs.
+- **Verification:** 225 automated tests and Ruff, offline; an offline run of 13 sample files; a manually initiated live rerun of the four new scenarios, scored with the evaluation scorer (all clean).
+- **Product OpenAI API usage:** Yes, for the rerun only: 4 bounded runs of two calls each on gpt-4.1-mini, no retries, 18,700 input and 1,602 output tokens, about $0.010. The fixes and tests used no API credits.
+- **Human follow-up:** Decide whether the below-minimum caution should also appear in the report warnings.
+
+## 2026-12-07 - P1 simulation-input card and 12 dataset checks
+
+- **Assistant or tool:** Claude Code (Claude Opus 5.5) development agent.
+- **Objective:** Make the proposal's "possible simulation input" usable, then test it live on every scenario, including four new ones.
+- **AI contribution:**
+  - designed and implemented the code-built simulation inputs, the card, the Interpreter rule and the tests;
+  - built four new scenarios;
+  - ran and annotated 12 live checks;
+  - measured the effects behind each finding (probability below the minimum, KS on spread values, per-hour arrival rates).
+- **Decisions influenced:**
+  - Code builds every number; the AI may only quote the expression exactly.
+  - A failing runner-up is withheld.
+  - The proposed fix order puts trust in "ready" results first.
+- **Files affected:** `app/analysis/simulation_input.py`, `app/analysis/distributions.py`, `app/core/models.py`, `app/core/report_builder.py`, `app/ai/stages.py`, `ui/streamlit_app.py`, `ui/workspace.py`, `scripts/build_test_scenarios.py`, the 4 new scenario CSVs and README, tests, the checks doc, and both logs.
+- **Verification:** 210 automated tests and Ruff, offline; a browser check; the scorer on all 12 live reports.
+- **Product OpenAI API usage:** Yes. There were 12 bounded runs of two calls each on gpt-4.1-mini, with no retries. They used 54,339 input and 4,754 output tokens, for about $0.029. One talk-time attempt stopped in analysis before any API call.
+- **Human follow-up:** Choose which findings to fix before P4 and T1.
+
+## 2026-12-07 - Project assessment
+
+- **Assistant or tool:** Claude Code (Claude Opus 5.5) development agent.
+- **Objective:** Assess the project's purpose and usefulness for an industrial engineer, against the proposal, the course brief and the TA feedback.
+- **AI contribution:** Read the proposal, the briefs, the TA feedback, the checkpoint, the audit and the code. Mapped the app onto a simulation-study workflow and drafted the gap analysis and priorities.
+- **Decisions influenced:** Pending team review. The recommendation is to finish four open deliverables rather than add architecture.
+- **Files affected:** `docs/PROJECT_ASSESSMENT_2026-12-07.md` and both logs.
+- **Verification:** Every claim about the code was checked against `main` (for example, that the fitted parameters appear only in the JSON, and that all live runs used gpt-4.1-mini).
+- **Product OpenAI API usage:** None.
+- **Human follow-up:** Choose which priority items to do before the final report and the video.
+
 ## 2026-12-07 - Topic-based Critic repeat rule
 
 - **Assistant or tool:** Claude Code (Claude Opus 5.5) development agent.

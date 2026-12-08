@@ -32,6 +32,10 @@ def format_percent(value: float) -> str:
     return f"{value:,.1%}"
 
 
+def peak_window(hour: int) -> str:
+    return f"from {hour:02d}:00 to {(hour + 1) % 24:02d}:00"
+
+
 def missing_operational_inputs(inputs: OperationalInputs) -> list[str]:
     missing = []
     if inputs.arrival_rate_per_hour is None:
@@ -104,11 +108,24 @@ def apply_operational_inputs(
                 "Offered utilization is at or above 100%, so at this arrival rate the queue "
                 "would grow without limit unless resources increase."
             )
+    peak_utilization = None
+    if utilization is not None and inputs.peak_arrival_rate_per_hour and inputs.peak_hour is not None:
+        peak_utilization = offered_utilization(
+            evidence.statistics.mean,
+            evidence.unit,
+            inputs.model_copy(update={"arrival_rate_per_hour": inputs.peak_arrival_rate_per_hour}),
+        )
+        facts.append(
+            f"Arrivals are not steady: {peak_window(inputs.peak_hour)} they average "
+            f"{inputs.peak_arrival_rate_per_hour:g} per hour, and offered utilization at that rate "
+            f"is {format_percent(peak_utilization)}."
+        )
     return evidence.model_copy(
         update={
             "operational_inputs": inputs,
             "missing_information": missing_operational_inputs(inputs),
             "offered_utilization": utilization,
+            "peak_offered_utilization": peak_utilization,
             "known_facts": facts,
         }
     )
@@ -126,10 +143,15 @@ def readiness_blockers(evidence: EvidencePackage) -> list[str]:
     elif not evidence.distribution_fits:
         blockers.append("a fitted service-time distribution (none could be fitted)")
     elif evidence.distribution_fits[0].ks_pvalue < KS_REJECT_PVALUE:
+        cause = (
+            f"even after allowing for durations recorded in steps of {evidence.recording_step:g} "
+            f"{evidence.unit}"
+            if evidence.recording_step
+            else "the data may mix more than one process"
+        )
         blockers.append(
             f"a service-time distribution that fits the data (the leading candidate, "
-            f"{evidence.distribution_fits[0].label}, fails the goodness-of-fit check; the data "
-            "may mix more than one process)"
+            f"{evidence.distribution_fits[0].label}, fails the goodness-of-fit check; {cause})"
         )
     examples = example_inputs(evidence.operational_inputs)
     if examples:

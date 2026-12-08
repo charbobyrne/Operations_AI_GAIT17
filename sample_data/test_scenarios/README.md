@@ -26,6 +26,10 @@ The default column is the one the app selects on upload. It now prefers a column
 | `clinic_visits_milliseconds.csv` | 300 | `duration_ms` | seconds (wrong on purpose) | Durations stored in milliseconds; the unit must be questioned. The app now pre-selects milliseconds from the name, so choose seconds by hand to test this. |
 | `drive_thru_overloaded.csv` | 700 | `service_sec` | seconds | Exponential-like service at about 54 cars per hour in 2 lanes: demand exceeds capacity (111% utilization). |
 | `european_semicolon_export.csv` | 60 | `minutes` | minutes | A spreadsheet export with semicolons and decimal commas (`5,40`). It must load as three columns with decimal minutes. |
+| `changeover_minimum_minutes.csv` | 240 | `changeover_min` | minutes | A hard 25-minute minimum plus a gamma tail; a fit through zero puts some simulated setups below the minimum. |
+| `call_log_clock_text.csv` | 500 | `talk_time` (text) | seconds | Talk time as `HH:MM:SS` text; only the 30-second wrap-up column is numeric, so the app analyzes the wrong variable. |
+| `teller_whole_minutes.csv` | 800 | `service_min` | minutes | Service in whole minutes (22 distinct values); ties make the KS check reject a correct Gamma model. |
+| `kitchen_lunch_peak.csv` | 1,890 | `prep_min` | minutes | 14 days at 8 orders/h with 60/h at lunch; the averaged arrival rate hides a daily overload. |
 
 ## Offline results (2026-12-07, after the fixes)
 

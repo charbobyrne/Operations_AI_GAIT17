@@ -29,6 +29,12 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--arrival-rate", type=float, default=None, help="Arrivals per hour (optional)")
     parser.add_argument("--resources", type=int, default=None, help="Parallel resources (optional)")
     parser.add_argument(
+        "--peak-hour", type=int, default=None, help="Busiest hour of the day, 0-23 (optional)"
+    )
+    parser.add_argument(
+        "--peak-rate", type=float, default=None, help="Arrivals per hour in the busiest hour (optional)"
+    )
+    parser.add_argument(
         "--inputs-source",
         choices=["entered", "example", "derived"],
         default="entered",
@@ -63,6 +69,8 @@ def main() -> int:
         resource_count=args.resources,
         arrival_rate_source=args.inputs_source,
         resource_count_source=args.inputs_source,
+        peak_hour=args.peak_hour,
+        peak_arrival_rate_per_hour=args.peak_rate,
     )
     client = None if args.offline else OpenAIClient(settings)
     estimate = None

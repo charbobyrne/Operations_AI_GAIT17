@@ -1,5 +1,94 @@
 # Operations AI development log
 
+## 2026-12-07 - Below-minimum warning in the report; dismissal check
+
+### Summary
+
+- The leading simulation input's below-minimum caution is added to the report warnings in code (`simulation_caveats`).
+- The Interpreter prompt forbids calling a code warning acceptable, negligible or not a concern.
+- Grounding adds a warning when AI text, assumptions included, dismisses a risk (`DISMISSAL_PATTERNS`); the scorer counts the same wording as prohibited.
+- A Critic repeat topic covers the minimum time.
+
+### Validation
+
+- `python -m pytest` (233 passed) and `python -m ruff check .`.
+- Offline run of all sample files: the warning appears for changeovers, drive-thru and warehouse only.
+- Rescoring the earlier live changeover report now flags "acceptable despite".
+- Live rerun of the changeover scenario: the warning is shown, the AI states the risk without dismissing it, and the score is clean (about $0.0025).
+
+### Next work
+
+- P1 polish and wording; P4 and T1.
+
+## 2026-12-07 - Fixes for the four High dataset findings
+
+### Summary
+
+- **Clock-text durations:** `load_csv` converts `H:MM:SS` (and `M:SS` in duration-named columns) to seconds, skipping time-of-day names; the UI sets the unit to seconds and says so.
+- **Rounded data:** `recording_step` detects values recorded in steps; fits and the KS check use values spread within each step, a known fact says so, and a remaining KS failure names the step.
+- **Below the minimum:** the simulation-input caution warns when the fit generates more than max(1%, 5/(n+1)) of values below the shortest observation.
+- **Peak arrivals:** `busiest_hour` finds a clear rush hour from timestamps (at least 1.5 times the average, Poisson p < 0.001/24). `OperationalInputs` carries it; the evidence gains the utilization at the peak, a known fact and a report caveat; the Critic repeat rule covers the topic. It does not block ready.
+
+### Validation
+
+- `python -m pytest` (225 passed; 15 new in `tests/test_dataset_fixes.py`) and `python -m ruff check .`.
+- Offline run of all 13 sample files: results in `docs/P1_DATASET_CHECKS_2026-12-07.md`.
+- Live rerun of the four new scenarios: all ready, all scored clean, about $0.010. `scripts/run_e2e_demo.py` gained `--peak-hour` and `--peak-rate` for it.
+
+### Next work
+
+- Report the below-minimum caution in the report warnings; P1 polish and wording; P4 and T1.
+
+## 2026-12-07 - P1 simulation-input card and 12 dataset checks
+
+### Summary
+
+- **P1:** `app/analysis/simulation_input.py` restates the leading fit, and a plausible runner-up, as:
+  - the fitted mean, standard deviation and median;
+  - plain parameters;
+  - an Arena expression (EXPO, GAMM, WEIB, LOGN in Arena's parameter order);
+  - a NumPy expression;
+  - a code-written caution.
+- The specs live in `EvidencePackage.simulation_inputs`.
+- The Analyst observation `simulation_input` lets the Interpreter cite them. The prompt allows quoting the expression only exactly, and only as ready when nothing is missing.
+- A new "Simulation input" card and detail view show the status, the parameters, and copyable Arena and Python code.
+- Four new test scenarios: changeover minimum, clock-text call log, whole-minute tellers, kitchen lunch peak.
+- Live checks on all 12 scenarios are annotated in `docs/P1_DATASET_CHECKS_2026-12-07.md`.
+
+### Validation
+
+- `python -m pytest` (210 passed; new tests sample every NumPy expression and check Arena's parameter order) and `python -m ruff check .`.
+- Offline browser check of the new card.
+- 12 live runs, about $0.029; scores clean in 10 of 12 (2 fit-wording failures, caught by code).
+
+### Next work
+
+- Four High findings (peak arrivals, clock-text durations, rounded data and KS, fits below the minimum), then P1 polish and wording, then P4 and T1.
+
+## 2026-12-07 - Project assessment from an industrial engineer's view
+
+### Summary
+
+- Added `docs/PROJECT_ASSESSMENT_2026-12-07.md`. It covers:
+  - the software's purpose (input modeling for simulation);
+  - where it sits in an IE's study;
+  - the proposal and course requirements against what is built;
+  - a recommendation.
+- Conclusion: the architecture is complete. Four open deliverables come before more fine-tuning:
+  - a usable simulation-input card (parameters and Arena and NumPy expressions);
+  - the TA's model comparison;
+  - AI 1 in the standard flow;
+  - the proposal's feasibility test as written.
+
+### Validation
+
+- Documentation only; no code change.
+
+### Next work
+
+- Team decision on the four priority items. A phased completion plan is now in section 7 of the assessment (product P1 to P4, TA comparison T1, optional O1 to O3, freeze V1 to V3, deliverables D1 to D5).
+- Section 8 maps every commitment in the revised proposal to a plan item. The syllabus confirms a final showcase; no published rubric exists, so the proposal serves as the rubric.
+
 ## 2026-12-07 - Topic-based Critic repeat rule
 
 ### Summary

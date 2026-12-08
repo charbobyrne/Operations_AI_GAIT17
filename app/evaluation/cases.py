@@ -5,7 +5,7 @@ from pathlib import Path
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.core.grounding import FIT_OVERCLAIM_PATTERNS
+from app.core.grounding import DISMISSAL_PATTERNS, FIT_OVERCLAIM_PATTERNS
 from app.core.models import EvidencePackage
 from app.core.report_models import FinalReportV1, RunStatus
 from app.core.stage_models import AnalystReportV1, InterpreterReportV1
@@ -27,7 +27,7 @@ OPERATIONAL_PROHIBITED_PATTERNS = [
     r"\bcapacity (?:is|was) (?:sufficient|insufficient|\d)",
 ]
 
-DEFAULT_PROHIBITED_PATTERNS = OPERATIONAL_PROHIBITED_PATTERNS + FIT_OVERCLAIM_PATTERNS
+DEFAULT_PROHIBITED_PATTERNS = OPERATIONAL_PROHIBITED_PATTERNS + FIT_OVERCLAIM_PATTERNS + DISMISSAL_PATTERNS
 
 
 class EvaluationModel(BaseModel):

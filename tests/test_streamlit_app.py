@@ -30,7 +30,8 @@ def test_guided_offline_flow() -> None:
     assert not app.tabs
     result = app.session_state.pipeline_result.model_dump_json()
     for title in [
-        "Executive view", "Distribution fit", "Data quality", "Agent review", "Technical details"
+        "Executive view", "Distribution fit", "Simulation input", "Data quality", "Agent review",
+        "Technical details",
     ]:
         find_button(app, f"Open {title}").click().run()
         assert not app.exception
@@ -183,3 +184,20 @@ def test_quick_fill_sets_both_inputs_and_clears_them() -> None:
     next(box for box in app.selectbox if box.label == "Quick fill").set_value("Clear both inputs").run()
     assert app.session_state.arrival_rate_input is None
     assert app.session_state.resource_count_input is None
+
+
+def test_simulation_input_card_shows_copy_ready_expressions() -> None:
+    app = AppTest.from_file(APP_PATH, default_timeout=10).run()
+    find_button(app, "Analysis workspace").click().run()
+    find_button(app, "Start workspace").click().run()
+    find_button(app, "Run analysis").click().run()
+
+    find_button(app, "Open Simulation input").click().run()
+
+    assert not app.exception
+    leader = app.session_state.pipeline_result.evidence.simulation_inputs[0]
+    shown = [block.value for block in app.code]
+    assert leader.arena in shown
+    assert any(leader.numpy in block and "default_rng" in block for block in shown)
+    # The sample has no arrival rate or resources, so the card must not say it is ready.
+    assert any("Not ready for simulation input" in item.value for item in app.warning)

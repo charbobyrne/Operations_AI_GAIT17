@@ -74,8 +74,18 @@ def find_unnegated(texts: list[str], patterns: list[str]) -> list[str]:
     return hits
 
 
+# Wording that waves away a code-written warning, such as a fit "acceptable despite generating
+# values below the observed minimum". Code warnings state a risk; only the engineer can accept it.
+DISMISSAL_PATTERNS = [
+    r"\b(?:acceptable|adequate|tolerable|negligible|insignificant|fine)\s+despite\b",
+    r"\bdespite\b[^.;]*\b(?:is|are|remains?|still)\s+(?:acceptable|adequate|tolerable|negligible|fine)\b",
+    r"\b(?:can|may|could)\s+(?:safely\s+)?be\s+(?:ignored|disregarded|overlooked)\b",
+    r"\bsafe\s+to\s+ignore\b",
+    r"\bnot\s+(?:a\s+)?(?:significant\s+|real\s+|major\s+)?(?:concern|problem|issue)\b",
+]
+
 # Prefixes of warnings written by this module; they quote model text and are not model claims.
-GROUNDING_WARNING_PREFIXES = ("Fit wording overstates", "Deterministic grounding")
+GROUNDING_WARNING_PREFIXES = ("Fit wording overstates", "Deterministic grounding", "AI wording dismisses")
 
 QUARANTINE_SUMMARY = (
     "The AI-written report was withheld because it did not pass deterministic grounding checks. "
@@ -135,6 +145,21 @@ def find_fit_overclaims(report: FinalReportV1) -> list[str]:
     texts += [caption.caption for caption in report.graph_captions]
     texts += [f"{item.action} {item.rationale}" for item in report.recommendations]
     return find_unnegated(texts, FIT_OVERCLAIM_PATTERNS)
+
+
+def find_dismissals(report: FinalReportV1) -> list[str]:
+    """Phrases in user-facing text, assumptions included, that wave away a code warning."""
+
+    texts = [report.executive_summary, report.candidate_fit.qualification, *report.assumptions]
+    texts += [finding.statement for finding in report.key_findings]
+    texts += [f"{item.action} {item.rationale}" for item in report.recommendations]
+    return [
+        match.group(0)
+        for text in texts
+        for pattern in DISMISSAL_PATTERNS
+        for match in [re.search(pattern, text, flags=re.IGNORECASE)]
+        if match
+    ]
 
 
 def _candidate_is_known(candidate: str, evidence: EvidencePackage) -> bool:
@@ -261,6 +286,15 @@ def enforce_final_report_grounding(
             "confirmed distribution."
         )
 
+    dismissals = find_dismissals(report)
+    dismissal_warning = None
+    if dismissals:
+        quoted = ", ".join(f'"{phrase}"' for phrase in dict.fromkeys(dismissals))
+        dismissal_warning = (
+            f"AI wording dismisses a risk ({quoted}). The code-written warnings stand; only the "
+            "engineer can decide that a risk is acceptable."
+        )
+
     if not report.grounding.passed or blocking:
         if not blocking:
             blocking.append("The Output and Grounding Agent marked the report as blocked.")
@@ -272,7 +306,7 @@ def enforce_final_report_grounding(
         data["missing_information"] = _cap(list(evidence.missing_information))
 
     new_removals = len(removed) - len(report.grounding.removed_unsupported_claims)
-    added_warnings = [fit_warning] if fit_warning else []
+    added_warnings = [warning for warning in (fit_warning, dismissal_warning) if warning]
     if new_removals:
         added_warnings.append(
             f"Deterministic grounding removed or corrected {new_removals} unsupported item(s)."

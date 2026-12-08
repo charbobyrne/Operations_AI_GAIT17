@@ -38,6 +38,15 @@ def render_section_preview(section: str, result: PipelineResult) -> None:
                 st.write(action.action)
         if report.missing_information:
             st.caption("Missing inputs: " + ", ".join(report.missing_information))
+    elif section == "simulation":
+        inputs = result.evidence.simulation_inputs
+        if not inputs:
+            st.write("No candidate distribution was fitted.")
+        for spec in inputs:
+            st.markdown(f"**{spec.label}** · Arena `{spec.arena}`")
+            st.caption(spec.caution)
+        if report.missing_information:
+            st.caption("Not ready yet: " + ", ".join(report.missing_information))
     elif section == "agents":
         for stage in (result.analyst, result.interpreter, result.critic):
             st.markdown(f"**{stage.stage}** · {'Review required' if stage.blocking else 'Completed'}")
@@ -80,7 +89,7 @@ def preview_card(
 
 def show_section_styles(selected: str | None) -> None:
     """Preview the same detail DOM over the viewport; click enables interaction."""
-    keys = ["executive", "distribution", "quality", "agents", "technical"]
+    keys = ["executive", "distribution", "simulation", "quality", "agents", "technical"]
     rules = ['[class*="st-key-detail_"] {display:none;}']
     if selected in keys:
         rules.append(

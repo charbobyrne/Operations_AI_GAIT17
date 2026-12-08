@@ -59,6 +59,11 @@ INTERPRETER_INSTRUCTIONS = (
     "observation_id values from analyst.supported_observations. Each next action must cite "
     "conclusion_id values. List any assumption you rely on. If evidence.missing_information is "
     "not empty, say what is still needed and do not present the data as ready for simulation. "
+    "The simulation_input observation holds code-built expressions for simulation tools: you "
+    "may name it as the possible simulation input and quote its expression exactly, never with "
+    "changed numbers, and only as ready when missing_information is empty. Its caution is a "
+    "code-written warning: repeat it if relevant, but never call the risk acceptable, "
+    "negligible or not a concern; only the engineer can accept it. "
     + COMMON_RULES
     + " "
     + describe_limits(InterpreterDraftV1)

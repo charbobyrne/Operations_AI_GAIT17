@@ -14,7 +14,12 @@ computed draft.
 
 import re
 
-from app.analysis.operations import IMPLAUSIBLE_UTILIZATION, UNIT_DOUBT_FACT, format_percent
+from app.analysis.operations import (
+    IMPLAUSIBLE_UTILIZATION,
+    UNIT_DOUBT_FACT,
+    format_percent,
+    peak_window,
+)
 from app.analysis.statistics import format_number
 from app.core.ai_contracts import (
     CriticReviewV1,
@@ -101,6 +106,35 @@ def inputs_caveat(inputs: OperationalInputs) -> str:
     )
 
 
+def peak_caveat(evidence: EvidencePackage) -> str:
+    """The rush-hour warning: an average arrival rate hides the busiest hour."""
+
+    inputs = evidence.operational_inputs
+    peak = evidence.peak_offered_utilization
+    load = "demand exceeds the resources at that hour" if peak >= 1 else "the load is well above average then"
+    return (
+        f"Arrivals are not steady: in the busiest hour, {peak_window(inputs.peak_hour)}, they "
+        f"average {inputs.peak_arrival_rate_per_hour:g} per hour, and offered utilization is "
+        f"{format_percent(peak)}, so {load}. The average rate hides this; simulate arrivals by "
+        "hour of day rather than one constant rate."
+    )
+
+
+BELOW_MINIMUM_MARKER = "below the shortest observed duration"
+
+
+def simulation_caveats(evidence: EvidencePackage) -> list[str]:
+    """The leading simulation input's below-minimum warning, which must reach the report too."""
+
+    if not evidence.simulation_inputs:
+        return []
+    spec = evidence.simulation_inputs[0]
+    sentence = next(
+        (s for s in re.split(r"(?<=\.)\s+", spec.caution) if BELOW_MINIMUM_MARKER in s), None
+    )
+    return [f"The {spec.label} simulation input {sentence[0].lower()}{sentence[1:]}"] if sentence else []
+
+
 def standing_caveats(evidence: EvidencePackage, with_notes: bool = True) -> list[str]:
     """Code-written caveats the report always shows for the supplied inputs.
 
@@ -114,6 +148,8 @@ def standing_caveats(evidence: EvidencePackage, with_notes: bool = True) -> list
     caveats = [inputs_caveat(evidence.operational_inputs)]
     if 1 <= utilization <= IMPLAUSIBLE_UTILIZATION:
         caveats.append(OVERLOAD_CAVEAT)
+    if evidence.peak_offered_utilization is not None:
+        caveats.append(peak_caveat(evidence))
     if with_notes:
         caveats += evidence.operational_inputs.notes
     return caveats
@@ -164,6 +200,14 @@ REPEAT_TOPICS = {
     "duration unit": (
         r"\bunits?\b",
         r"\b(?:confirm\w*|unconfirmed|uncertain\w*|implausibl\w*)\b",
+    ),
+    "arrival peak": (
+        r"\b(?:peak\w*|busiest|rush\w*|lunch\w*)\b",
+        r"\b(?:arriv\w*|utili[sz]ation|demand|overload\w*|hours?)\b",
+    ),
+    "minimum time": (
+        r"\b(?:minimum|shortest|lower bound|below|floor)\b",
+        r"\b(?:generat\w*|simulat\w*|values?|durations?|impossible|times?)\b",
     ),
     "sample size": (
         r"\b(?:sample|valid durations|observations|rows)\b",
@@ -264,6 +308,20 @@ def build_analyst_report(evidence: EvidencePackage) -> AnalystReportV1:
                     _ref("evidence", "distribution_fits[0]", "Top-ranked candidate."),
                     _ref("evidence", "leading_fit_support", "Computed support level."),
                 ],
+            )
+        )
+    if evidence.simulation_inputs:
+        spec = evidence.simulation_inputs[0]
+        observations.append(
+            AnalystObservation(
+                observation_id="simulation_input",
+                category="distribution",
+                statement=(
+                    f"Code-built simulation input for {spec.label} in {spec.unit}: Arena "
+                    f"{spec.arena}; Python {spec.numpy}."
+                ),
+                qualification=spec.caution[:400],
+                evidence=[_ref("evidence", "simulation_inputs[0]", "Code-built expressions.")],
             )
         )
     if evidence.outlier_count:
@@ -555,7 +613,7 @@ def build_final_report(
     }
     fit = evidence.distribution_fits[0] if evidence.distribution_fits else None
     missing = list(evidence.missing_information)[:MAX_ITEMS]
-    standing = standing_caveats(evidence)
+    standing = standing_caveats(evidence) + simulation_caveats(evidence)
     shown_caveats = [*standing, _fit_qualification(evidence), *missing]
     if UNIT_DOUBT_FACT in evidence.known_facts:
         shown_caveats.append(UNIT_DOUBT_FACT)
