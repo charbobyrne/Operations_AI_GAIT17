@@ -1,5 +1,38 @@
 # Operations AI development log
 
+## 2026-12-07 - Topic-based Critic repeat rule
+
+### Summary
+
+- `repeats_caveat` also drops a general Critic caution whose every sentence is on a topic the report already covers. The topics are input source, fit confirmation, overload, duration unit, and sample size.
+- Targeted cautions are dropped only by shared words.
+- On today's 11 live reports, all 22 general repeats are dropped; targeted cautions and new points are kept.
+
+### Validation
+
+- `python -m pytest` (194 passed; 9 new cases built from live cautions) and `python -m ruff check .`. No API calls.
+
+### Next work
+
+- None required. Watch new live runs for a new point dropped by mistake.
+
+## 2026-12-07 - Live rerun of the semicolon export (example inputs)
+
+### Live run (requested by the developer; no retries)
+
+| Scenario | Calls | Tokens in / out | Cost | Result |
+|---|---|---|---|---|
+| Semicolon export, Quick fill 60/5 | Interpreter + Critic | 3,890 / 407 | $0.0022 | needs info (example inputs); score clean |
+
+### Found
+
+- The example-inputs blocker works live: the status changed from ready to needs info, with one missing item.
+- Two Critic cautions that rephrase shown caveats were kept (word overlap 0.44 and 0.50).
+
+### Next work
+
+- Consider a topic-based repeat rule for cautions about input source and fit confirmation.
+
 ## 2026-12-07 - Quick fill example inputs block the ready status
 
 ### Summary

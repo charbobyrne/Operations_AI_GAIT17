@@ -167,3 +167,36 @@ Both clinic cautions now count as repeats (word overlap of 0.80 and 0.88, agains
 ## Decision on item I: example inputs block ready
 
 Quick fill example values never describe the user's process, so they now block the ready status. The run adds a missing-information item, for example: "an arrival rate and a resource count for this process (the current values are Quick fill examples)". The statistics, fits, utilization, AI explanation and overload warning all still run. Typed values and values derived from the file can still reach ready. Typing in a field after Quick fill makes that value the user's own, so only the remaining example value (if any) blocks. The Quick fill help text says so.
+
+## Live rerun: semicolon export with example inputs
+
+- **Run:** the same as before (Quick fill 60 per hour and 5 resources). 3,890 input and 407 output tokens, $0.0022, 7.0 s + 1.6 s.
+- **Result:** **needs info**. The only missing item is "an arrival rate and a resource count for this process (the current values are Quick fill examples)". It was ready before the rule. Utilization (207.4%), the overload warning and the example caveat are all still shown. The Critic passed. The score is clean; nothing was removed.
+- **Good:**
+  - The AI calls the inputs "example" and "placeholders" throughout.
+  - Its first recommendation is to confirm the real arrival rate and resource count.
+  - Gamma is named as a plausible alternative.
+- **Still seen:**
+  1. **Two Critic cautions were kept, although they repeat shown caveats:**
+     - "based on example inputs and may not reflect actual capacity" (word overlap 0.44);
+     - "leading tested candidate … not confirmed as the true distribution" (0.50).
+
+     Word overlap stays fragile because the Critic rephrases freely. A more robust rule would be topic-based: drop a caution about the input source or fit confirmation when the report already shows that caveat.
+  2. **The summary does not say the report is not ready.** The missing item and the first recommendation cover it, and the summary hit its length limit.
+
+## Topic-based repeat rule
+
+A general Critic caution (`Critic caution: ...`) is now also dropped when **every sentence** is about a topic the report already covers. A topic counts as covered when a shown caveat or missing-information item names both its subject and its qualifier. The topics are:
+- input source (example, derived, entered, not measured);
+- fit confirmation;
+- overload;
+- duration unit;
+- sample size.
+
+The word-overlap rule still applies as well. Cautions aimed at a specific claim (`Critic caution on 'c3': ...`) are dropped only by shared words, because they point at a claim that needs a fix.
+
+I checked the rule against every caution from the 11 live reports today:
+- all 22 general repeats are dropped;
+- the 2 targeted clinic cautions are kept;
+- 5 new points (shift differences, outliers, entry errors, peaks, lineage) are kept;
+- a caution that mixes a covered topic with a new point is kept, so the new point is not lost.

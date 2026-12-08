@@ -143,16 +143,68 @@ def _content_words(text: str) -> set[str]:
     return words
 
 
-def repeats_caveat(caution: str, caveats: list[str]) -> bool:
-    """True when the caution restates caveats the report already shows, singly or together."""
+# A general Critic caution is also a repeat when each of its sentences is about a topic the
+# report already covers: the Critic rephrases freely, so shared words alone miss these. A topic
+# counts as covered when a shown caveat names its subject and its qualifier. Cautions aimed at a
+# specific claim ("Critic caution on 'c3'") point at that claim, so only shared words drop them.
+REPEAT_TOPICS = {
+    "input source": (
+        r"\b(?:arrival rate|resources?|resource count|inputs?|utili[sz]ation)\b",
+        (r"\b(?:example|placeholder|quick fill|derived|estimated|not (?:directly )?measured|"
+        r"user[- ]supplied|entered by the user|supplied by the user)\b"),
+    ),
+    "fit confirmation": (
+        r"\b(?:distribution|candidate|fit)\b",
+        r"\b(?:not (?:proof|proven|confirm\w*|definitive)|unconfirmed|tested candidate)\b",
+    ),
+    "overload": (
+        r"\b(?:demand|utili[sz]ation|arrivals|queue)\b",
+        r"\b(?:exceed\w*|outpace\w*|overload\w*|(?:at or )?above 100%|over 100%)",
+    ),
+    "duration unit": (
+        r"\bunits?\b",
+        r"\b(?:confirm\w*|unconfirmed|uncertain\w*|implausibl\w*)\b",
+    ),
+    "sample size": (
+        r"\b(?:sample|valid durations|observations|rows)\b",
+        r"\b(?:small|few|limited|at least \d+|only \d+|more needed)\b",
+    ),
+}
 
-    words = _content_words(caution.split(": ", 1)[-1])
-    if len(words) < MIN_REPEAT_WORDS or not caveats:
+
+def _topics(text: str) -> set[str]:
+    return {
+        name
+        for name, (subject, qualifier) in REPEAT_TOPICS.items()
+        if re.search(subject, text, re.IGNORECASE) and re.search(qualifier, text, re.IGNORECASE)
+    }
+
+
+def _shares_words(text: str, caveats: list[str]) -> bool:
+    words = _content_words(text)
+    if len(words) < MIN_REPEAT_WORDS:
         return False
     caveat_words = [_content_words(caveat) for caveat in caveats]
     return any(
         len(words & shown) >= REPEAT_SHARE * len(words)
         for shown in [*caveat_words, set().union(*caveat_words)]
+    )
+
+
+def repeats_caveat(caution: str, caveats: list[str]) -> bool:
+    """True when the caution restates caveats the report already shows."""
+
+    if not caveats:
+        return False
+    text = caution.split(": ", 1)[-1]
+    if _shares_words(text, caveats):
+        return True
+    if not caution.startswith(CRITIC_CAUTION_PREFIXES[0]):
+        return False
+    covered = set().union(*(_topics(caveat) for caveat in caveats))
+    sentences = [s for s in re.split(r"[.;]\s+|[.;]$", text) if _content_words(s)]
+    return bool(sentences) and all(
+        _topics(sentence) & covered or _shares_words(sentence, caveats) for sentence in sentences
     )
 
 

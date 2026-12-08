@@ -1,5 +1,29 @@
 # Operations AI assisted development log
 
+## 2026-12-07 - Topic-based Critic repeat rule
+
+- **Assistant or tool:** Claude Code (Claude Opus 5.5) development agent.
+- **Objective:** Drop Critic cautions that rephrase caveats the report already shows, which word overlap kept missing.
+- **AI contribution:** Designed the topic patterns and the per-sentence rule, checked them against every live caution and new point, and wrote the tests.
+- **Decisions influenced:**
+  - Every sentence must be covered, so a mixed caution keeps its new point.
+  - Targeted cautions keep the old rule, because they point at a claim.
+- **Files affected:** `app/core/report_builder.py`, `tests/test_pipeline.py`, the checks doc, and both logs.
+- **Verification:** 194 automated tests and Ruff, with offline clients only. The saved live reports were re-scored locally.
+- **Product OpenAI API usage:** None.
+- **Human follow-up:** None required.
+
+## 2026-12-07 - Live rerun: semicolon export
+
+- **Assistant or tool:** Claude Code (Claude Opus 5.5) development agent.
+- **Objective:** Confirm live that Quick fill example inputs block the ready status.
+- **AI contribution:** Ran the scenario once, scored the report, and measured why two Critic cautions were kept.
+- **Decisions influenced:** The rule is confirmed. A topic-based repeat rule is recorded as a possible next step.
+- **Files affected:** `docs/LIVE_SCENARIO_CHECKS_2026-12-07.md` and both logs.
+- **Verification:** The evaluation scorer was clean.
+- **Product OpenAI API usage:** Yes. One bounded run of two calls on gpt-4.1-mini, with no retries, used 3,890 input and 407 output tokens, for about $0.0022.
+- **Human follow-up:** Decide whether to make the repeat rule topic-based.
+
 ## 2026-12-07 - Example inputs block ready
 
 - **Assistant or tool:** Claude Code (Claude Opus 5.5) development agent.

@@ -301,3 +301,53 @@ def test_live_clinic_cautions_are_repeats_but_new_points_are_kept() -> None:
         "Handle times may differ by shift; the sample covers one week.",
     ]:
         assert not repeats_caveat(f"Critic caution: {new_point}", shown)
+
+
+# Example caveats a semicolon-export report shows with Quick fill inputs at 207% utilization.
+SEMICOLON_SHOWN = [
+    ("Offered utilization uses example values for the arrival rate and resource count (Quick "
+    "fill), not figures for this process."),
+    ("Demand exceeds the supplied resources: offered utilization is at or above 100%, so arrivals "
+    "outpace service and a simulated queue would keep growing."),
+    ("Weibull is the leading tested candidate (weak support), not proof of the process "
+    "distribution. Weibull ranks first, but Gamma is within 4 AIC and remains plausible."),
+    ("an arrival rate and a resource count for this process (the current values are Quick fill "
+    "examples)"),
+]
+
+
+@pytest.mark.parametrize(
+    "caution",
+    [
+        # Rephrased repeats from the live runs on 2026-12-07.
+        ("Offered utilization is based on example inputs and may not reflect actual capacity "
+        "constraints."),
+        ("The leading tested candidate distribution is selected from fitted models but is not "
+        "confirmed as the true distribution."),
+        "Leading distribution candidate is moderate support only, not a confirmed fit.",
+        "Arrival rate and resource count are example values; demand exceeds resources at 207%.",
+    ],
+)
+def test_rephrased_cautions_on_covered_topics_are_repeats(caution: str) -> None:
+    assert repeats_caveat(f"Critic caution: {caution}", SEMICOLON_SHOWN)
+
+
+@pytest.mark.parametrize(
+    "caution",
+    [
+        "Handle times may differ by shift; the sample covers one week.",
+        "The mean is sensitive to two long outliers above 40 minutes.",
+        "The arrival rate assumes steady demand; peaks may differ by hour.",
+        # One covered topic plus one new point is kept, so the new point is not lost.
+        "Inputs are example values; the mean is sensitive to two long outliers.",
+    ],
+)
+def test_cautions_with_a_new_point_are_kept(caution: str) -> None:
+    assert not repeats_caveat(f"Critic caution: {caution}", SEMICOLON_SHOWN)
+
+
+def test_cautions_aimed_at_a_claim_are_only_dropped_by_shared_words() -> None:
+    caution = "Offered utilization is based on example inputs and may not reflect actual capacity."
+
+    assert repeats_caveat(f"Critic caution: {caution}", SEMICOLON_SHOWN)
+    assert not repeats_caveat(f"Critic caution on 'c3': {caution}", SEMICOLON_SHOWN)
