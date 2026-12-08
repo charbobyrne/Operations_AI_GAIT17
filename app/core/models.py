@@ -1,3 +1,5 @@
+from typing import Annotated, Literal
+
 from pydantic import BaseModel, Field
 
 from app.core.ai_contracts import CriticReviewV1
@@ -74,11 +76,23 @@ class VisualizationData(BaseModel):
     box_plot: BoxPlotSummary
 
 
+InputSource = Literal["entered", "example", "derived"]
+InputNote = Annotated[str, Field(max_length=300)]
+
+
 class OperationalInputs(BaseModel):
-    """Optional queue inputs the user supplies; they are not derived from the duration data."""
+    """Optional queue inputs; they are never derived from the duration data itself.
+
+    Each value records where it came from: typed by the user ("entered"), a Quick fill example
+    ("example"), or estimated from the file's timestamp or resource columns ("derived"). Notes
+    carry the caveats of a derived value into the report.
+    """
 
     arrival_rate_per_hour: float | None = Field(default=None, gt=0, le=1_000_000)
     resource_count: int | None = Field(default=None, ge=1, le=10_000)
+    arrival_rate_source: InputSource = "entered"
+    resource_count_source: InputSource = "entered"
+    notes: list[InputNote] = Field(default_factory=list, max_length=2)
 
 
 class EvidencePackage(BaseModel):

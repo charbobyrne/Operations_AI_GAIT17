@@ -1,5 +1,53 @@
 # Operations AI development log
 
+## 2026-12-07 - Where the arrival rate and resource count came from
+
+### Changed
+
+- `OperationalInputs` records each value's source: `entered` (typed), `example` (Quick fill), or `derived` (from timestamp and resource columns). It also carries up to two notes of at most 300 characters. Defaults keep every existing caller and saved report valid.
+- The evidence facts the AI reads, the report's standing caveat, and the Analyst limitation are now worded by source. Mixed sources name each value separately, for example an arrival rate estimated from timestamps and a resource count entered by the user.
+- For derived values, the column-estimate caveats now reach the report warnings and the AI's evidence: the rate averages over quiet hours, and distinct IDs are not the number working at the same time. `SuggestedInputs` keeps one note per value.
+- In the app, Quick fill marks both values as examples, Apply suggestions marks the filled values as derived with their notes, and typing in a field marks it entered and drops its note. `scripts/run_e2e_demo.py` has `--inputs-source`.
+
+### Why
+
+- The live ER run described inputs estimated from the file as "user-supplied" and dropped their caveats, so its 49.7% utilization looked more certain than it was.
+
+### Validation
+
+- `python -m pytest` (168 passed; new tests for each source, mixed sources, notes, bounds, and the app controls) and `python -m ruff check .`. In the app: Quick fill 60/5, Offline run, and the report shows the example wording. No API calls.
+
+### Next work
+
+- None required.
+
+## 2026-12-07 - Live checks on the IT tickets and ER scenarios
+
+### Live runs (requested by the developer; no retries)
+
+| Scenario | Calls | Inputs | Tokens in / out | Cost | Result |
+|---|---|---|---|---|---|
+| IT tickets (messy) | Interpreter + Critic | 3.9/h, 4 teams | 3,795 / 384 | $0.0021 | needs info (27.5% excluded); Critic pass |
+| ER triage | Column review (AI 1) | — | 1,039 / 175 | $0.0007 | all four suggestions correct |
+| ER triage | Interpreter + Critic | derived: 5.44/h, 8 nurses | 3,588 / 413 | $0.0021 | ready; Critic pass |
+
+- **IT tickets:** the AI recommended reviewing the 27.5% of excluded rows without guessing why they were invalid. It also stated the 151.5% overload, and the code-written overload warning was shown.
+- **ER column review:** AI 1 chose `treat_min` in minutes, `arrived_at` and `triage_nurse`, flagged the 3.3% blanks, and asked whether the nurse IDs are the right resource for treatment time. Nothing was dropped. The ER analysis used its suggestions and the derived inputs (49.7% utilization).
+- Both final reports pass the evaluation scorer: references resolve, no prohibited claims, and fit strength is within the evidence. The Critic's cautions repeated report caveats and were dropped.
+- The ER run used a one-off script in the developer's scratch area, because the demo script has no column-review option.
+
+### Found
+
+- Inputs derived from the file's timestamp and resource columns are described in the report as "user-supplied". The derivation caveats shown in the workspace are not carried into the report: the rate averages over quiet hours, and distinct IDs are not the number working at the same time. Inputs have no record of where they came from.
+
+### Validation
+
+- Usage history has all three entries; the column review is recorded as `data_analyst` and does not calibrate the analysis estimate.
+
+### Next work
+
+- Consider recording input provenance (typed, Quick fill example, or derived from columns) and carrying the derivation caveats into the report.
+
 ## 2026-12-07 - Findings from the live scenario checks fixed
 
 ### Fixed

@@ -1,5 +1,27 @@
 # Operations AI assisted development log
 
+## 2026-12-07 - Input provenance
+
+- **Assistant or tool:** Claude Code (Claude Opus 5.5) development agent.
+- **Objective:** Record where the arrival rate and resource count came from, and carry the derivation caveats into the report.
+- **AI contribution:** Added per-value sources and bounded notes to the inputs model, source-aware wording for facts and caveats, the app wiring, a demo-script option, and tests.
+- **Decisions influenced:** The source is tracked per value, because a rate and a count can come from different places. Typing in a field always makes it the user's own value.
+- **Files affected:** `app/core/models.py`, `app/analysis/columns.py`, `app/analysis/operations.py`, `app/core/report_builder.py`, `ui/streamlit_app.py`, `scripts/run_e2e_demo.py`, tests, and both logs.
+- **Verification:** 168 automated tests and Ruff with fake clients only; Offline check in the browser preview.
+- **Product OpenAI API usage:** None.
+- **Human follow-up:** None required.
+
+## 2026-12-07 - Live checks: IT tickets and ER
+
+- **Assistant or tool:** Claude Code (Claude Opus 5.5) development agent.
+- **Objective:** At the developer's request, run the OpenAI checks on the IT tickets and ER scenarios.
+- **AI contribution:** Ran one analysis run on IT tickets with the demo script, and on ER one column review followed by one analysis run (one-off scratch script, separate clients, no retries). Reviewed and scored the reports.
+- **Decisions influenced:** One finding recorded: derived inputs are labeled "user-supplied", and their caveats do not reach the report.
+- **Files affected:** Both logs. Reports are in untracked `output/`.
+- **Verification:** Evaluation scorer on both reports (no failures); usage history entries.
+- **Product OpenAI API usage:** Yes. Five calls at the developer's explicit request: about 9,400 tokens, about $0.0049 (gpt-4.1-mini). No key was printed or logged.
+- **Human follow-up:** Decide whether to record input provenance.
+
 ## 2026-12-07 - Fixes from the live scenario checks
 
 - **Assistant or tool:** Claude Code (Claude Opus 5.5) development agent.

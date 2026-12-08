@@ -148,6 +148,12 @@ def test_column_review_needs_approval_and_applies_suggestions(monkeypatch) -> No
         assert app.selectbox[0].value == "wait_seconds"
         assert app.number_input[0].value > 0
         assert app.number_input[1].value == 30
+        assert app.session_state.input_sources == {"arrival_rate": "derived", "resource_count": "derived"}
+        assert set(app.session_state.input_notes) == {"arrival_rate", "resource_count"}
+
+        app.number_input[0].set_value(12.0).run()
+        assert app.session_state.input_sources["arrival_rate"] == "entered"
+        assert set(app.session_state.input_notes) == {"resource_count"}
     finally:
         get_settings.cache_clear()
 
@@ -168,6 +174,11 @@ def test_quick_fill_sets_both_inputs_and_clears_them() -> None:
     find_button(app, "Run analysis").click().run()
     inputs = app.session_state.pipeline_result.evidence.operational_inputs
     assert (inputs.arrival_rate_per_hour, inputs.resource_count) == (60.0, 5)
+    assert (inputs.arrival_rate_source, inputs.resource_count_source) == ("example", "example")
+
+    app.number_input[1].set_value(4).run()
+    assert app.session_state.input_sources["resource_count"] == "entered"
+    assert app.session_state.input_sources["arrival_rate"] == "example"
 
     next(box for box in app.selectbox if box.label == "Quick fill").set_value("Clear both inputs").run()
     assert app.session_state.arrival_rate_input is None

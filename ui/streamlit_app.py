@@ -133,7 +133,7 @@ def confirm_token_allowance(estimate, selection: tuple) -> bool:
 
 CHOOSE_PRESET = "Fill with example values…"
 CLEAR_INPUTS = "Clear both inputs"
-# Example values only, for quick tests and demos; the report labels them user-supplied.
+# Example values only, for quick tests and demos; the report labels them as examples.
 INPUT_PRESETS: dict[str, tuple[float | None, int | None]] = {
     "Example: 60 per hour, 5 resources": (60.0, 5),
     "Example: 12 per hour, 2 resources": (12.0, 2),
@@ -148,9 +148,40 @@ def apply_input_preset() -> None:
     choice = st.session_state.input_preset
     if choice in INPUT_PRESETS:
         rate, resources = INPUT_PRESETS[choice]
+        source = "entered" if choice == CLEAR_INPUTS else "example"
         st.session_state.arrival_rate_input = rate
         st.session_state.resource_count_input = resources
+        st.session_state.input_sources = {"arrival_rate": source, "resource_count": source}
+        st.session_state.input_notes = {}
     st.session_state.input_preset = CHOOSE_PRESET
+
+
+def mark_input_entered(field: str) -> None:
+    """Number-field callback: a value the user typed is theirs; drop any earlier caveat."""
+
+    st.session_state.input_sources = {**st.session_state.input_sources, field: "entered"}
+    st.session_state.input_notes = {
+        key: note for key, note in st.session_state.input_notes.items() if key != field
+    }
+
+
+def current_operational_inputs(arrival_rate: float | None, resource_count: int | None) -> OperationalInputs:
+    """The setup fields as inputs, with where each value came from and its caveat."""
+
+    sources = st.session_state.input_sources
+    notes = st.session_state.input_notes
+    has_rate, has_resources = bool(arrival_rate), bool(resource_count)
+    return OperationalInputs(
+        arrival_rate_per_hour=arrival_rate if has_rate else None,
+        resource_count=int(resource_count) if has_resources else None,
+        arrival_rate_source=sources.get("arrival_rate", "entered"),
+        resource_count_source=sources.get("resource_count", "entered"),
+        notes=[
+            notes[field]
+            for field, present in (("arrival_rate", has_rate), ("resource_count", has_resources))
+            if present and notes.get(field)
+        ],
+    )
 
 
 def apply_column_suggestions(review, suggestion, candidates: list[str]) -> None:
@@ -162,8 +193,16 @@ def apply_column_suggestions(review, suggestion, candidates: list[str]) -> None:
         st.session_state.duration_unit = review.duration_unit
     if suggestion.arrival_rate_per_hour:
         st.session_state.arrival_rate_input = float(suggestion.arrival_rate_per_hour)
+        st.session_state.input_sources = {**st.session_state.input_sources, "arrival_rate": "derived"}
+        st.session_state.input_notes = {
+            **st.session_state.input_notes, "arrival_rate": suggestion.arrival_rate_note
+        }
     if suggestion.resource_count:
         st.session_state.resource_count_input = int(suggestion.resource_count)
+        st.session_state.input_sources = {**st.session_state.input_sources, "resource_count": "derived"}
+        st.session_state.input_notes = {
+            **st.session_state.input_notes, "resource_count": suggestion.resource_count_note
+        }
 
 
 def render_column_review(data: pd.DataFrame, data_label: str, candidates: list[str]) -> None:
@@ -535,6 +574,8 @@ for key, default in {
     "arrival_rate_input": None,
     "resource_count_input": None,
     "input_preset": CHOOSE_PRESET,
+    "input_sources": {},
+    "input_notes": {},
     "duration_unit": "seconds",
 }.items():
     if key not in st.session_state:
@@ -672,6 +713,8 @@ with st.expander("Analysis setup", expanded=st.session_state.pipeline_result is 
         min_value=0.0,
         step=1.0,
         key="arrival_rate_input",
+        on_change=mark_input_entered,
+        args=("arrival_rate",),
         help="Average number of new jobs per hour. Leave blank if unknown.",
     )
     resource_count = resource_column.number_input(
@@ -680,12 +723,11 @@ with st.expander("Analysis setup", expanded=st.session_state.pipeline_result is 
         max_value=10_000,
         step=1,
         key="resource_count_input",
+        on_change=mark_input_entered,
+        args=("resource_count",),
         help="People or machines working in parallel. Leave blank if unknown.",
     )
-    operational_inputs = OperationalInputs(
-        arrival_rate_per_hour=arrival_rate if arrival_rate else None,
-        resource_count=int(resource_count) if resource_count else None,
-    )
+    operational_inputs = current_operational_inputs(arrival_rate, resource_count)
     st.caption(
         "Both inputs are needed for a report that is ready for simulation input. They are taken "
         "as given and are not checked against the data."

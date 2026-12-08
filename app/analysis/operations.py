@@ -56,12 +56,28 @@ def apply_operational_inputs(
     utilization = offered_utilization(evidence.statistics.mean, evidence.unit, inputs)
     facts = list(evidence.known_facts)
     if inputs.arrival_rate_per_hour is not None:
+        rate = f"{inputs.arrival_rate_per_hour:g}"
         facts.append(
-            f"The user supplied an arrival rate of {inputs.arrival_rate_per_hour:g} per hour; "
-            "it is not derived from the duration data."
+            {
+                "entered": f"The user supplied an arrival rate of {rate} per hour; it is not "
+                "derived from the duration data.",
+                "example": f"An example arrival rate of {rate} per hour (Quick fill) was used; it "
+                "does not describe this process.",
+                "derived": f"An arrival rate of {rate} per hour was estimated from the file's "
+                "timestamps; it is not derived from the duration data.",
+            }[inputs.arrival_rate_source]
         )
     if inputs.resource_count is not None:
-        facts.append(f"The user supplied {inputs.resource_count} parallel resource(s).")
+        count = inputs.resource_count
+        facts.append(
+            {
+                "entered": f"The user supplied {count} parallel resource(s).",
+                "example": f"An example of {count} parallel resource(s) (Quick fill) was used.",
+                "derived": f"{count} resource(s) were counted as distinct IDs in the file, not as "
+                "the number working at the same time.",
+            }[inputs.resource_count_source]
+        )
+    facts += inputs.notes
     if utilization is not None:
         facts.append(
             f"Offered utilization is {format_percent(utilization)} "

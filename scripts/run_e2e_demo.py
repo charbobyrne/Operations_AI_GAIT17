@@ -29,6 +29,12 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--arrival-rate", type=float, default=None, help="Arrivals per hour (optional)")
     parser.add_argument("--resources", type=int, default=None, help="Parallel resources (optional)")
     parser.add_argument(
+        "--inputs-source",
+        choices=["entered", "example", "derived"],
+        default="entered",
+        help="Where the arrival rate and resources came from; the report words its caveat to match",
+    )
+    parser.add_argument(
         "--offline",
         action="store_true",
         help="Use deterministic placeholders even when OPENAI_API_KEY is configured",
@@ -52,7 +58,12 @@ def main() -> int:
         return 2
 
     frame = load_csv(args.input.read_bytes())
-    inputs = OperationalInputs(arrival_rate_per_hour=args.arrival_rate, resource_count=args.resources)
+    inputs = OperationalInputs(
+        arrival_rate_per_hour=args.arrival_rate,
+        resource_count=args.resources,
+        arrival_rate_source=args.inputs_source,
+        resource_count_source=args.inputs_source,
+    )
     client = None if args.offline else OpenAIClient(settings)
     estimate = None
     if client is not None:

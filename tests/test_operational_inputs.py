@@ -85,3 +85,65 @@ def test_estimate_accepts_inputs(tmp_path) -> None:
     )
 
     assert estimate.estimated_input_tokens > 0
+
+
+DERIVED_NOTES = [
+    ("Arrival rate: 600 timestamps in 'arrived_at' over 110.0 hours. This averages over the whole "
+    "period, including quiet hours."),
+    ("Resources: 8 distinct values in 'triage_nurse'. This counts everyone who did any work, not "
+    "how many worked at the same time."),
+]
+
+
+@pytest.mark.parametrize(
+    ("source", "fact", "caveat_start"),
+    [
+        ("entered", "The user supplied an arrival rate of 18", "Offered utilization uses the user-supplied"),
+        ("example", "An example arrival rate of 18", "Offered utilization uses example values"),
+        ("derived", "estimated from the file's timestamps", "Offered utilization uses an arrival rate and"),
+    ],
+)
+def test_report_names_where_the_inputs_came_from(source: str, fact: str, caveat_start: str) -> None:
+    inputs = OperationalInputs(
+        arrival_rate_per_hour=18, resource_count=2, arrival_rate_source=source, resource_count_source=source
+    )
+
+    result = run_pipeline(FRAME, "duration", "minutes", inputs=inputs)
+
+    assert any(fact in item for item in result.evidence.known_facts)
+    assert result.final_report.warnings[0].startswith(caveat_start)
+    assert not any("user-supplied" in w for w in result.final_report.warnings) or source == "entered"
+
+
+def test_mixed_sources_are_named_separately() -> None:
+    inputs = OperationalInputs(
+        arrival_rate_per_hour=18, resource_count=2, arrival_rate_source="derived", resource_count_source="entered"
+    )
+
+    caveat = run_pipeline(FRAME, "duration", "minutes", inputs=inputs).final_report.warnings[0]
+
+    assert "estimated from the file's timestamps" in caveat
+    assert "resource count entered by the user" in caveat
+
+
+def test_derived_notes_reach_the_report_and_the_ai_evidence() -> None:
+    inputs = OperationalInputs(
+        arrival_rate_per_hour=18,
+        resource_count=2,
+        arrival_rate_source="derived",
+        resource_count_source="derived",
+        notes=DERIVED_NOTES,
+    )
+
+    result = run_pipeline(FRAME, "duration", "minutes", inputs=inputs)
+
+    for note in DERIVED_NOTES:
+        assert note in result.final_report.warnings
+        assert note in result.evidence.known_facts
+
+
+def test_input_notes_are_bounded() -> None:
+    with pytest.raises(ValidationError):
+        OperationalInputs(notes=["a", "b", "c"])
+    with pytest.raises(ValidationError):
+        OperationalInputs(notes=["x" * 301])

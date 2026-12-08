@@ -69,6 +69,9 @@ class SuggestedInputs(BaseModel):
     arrival_rate_per_hour: float | None = None
     resource_count: int | None = None
     notes: list[str] = []
+    # The caveat behind each estimate, kept apart so it can travel with that value into a report.
+    arrival_rate_note: str | None = None
+    resource_count_note: str | None = None
 
 
 def estimate_inputs_from_columns(
@@ -87,11 +90,12 @@ def estimate_inputs_from_columns(
         span_hours = (times.max() - times.min()).total_seconds() / 3600 if len(times) else 0.0
         if len(times) >= MIN_ARRIVALS and span_hours > 0:
             suggestion.arrival_rate_per_hour = round((len(times) - 1) / span_hours, 4)
-            suggestion.notes.append(
+            suggestion.arrival_rate_note = (
                 f"Arrival rate: {len(times)} timestamps in '{arrival_time_column}' over "
                 f"{span_hours:,.1f} hours. This averages over the whole period, including quiet "
                 "hours."
             )
+            suggestion.notes.append(suggestion.arrival_rate_note)
         else:
             suggestion.notes.append(
                 f"'{arrival_time_column}' has too few readable timestamps for an arrival rate."
@@ -100,8 +104,9 @@ def estimate_inputs_from_columns(
         distinct = int(frame[resource_id_column].nunique(dropna=True))
         if distinct:
             suggestion.resource_count = distinct
-            suggestion.notes.append(
+            suggestion.resource_count_note = (
                 f"Resources: {distinct} distinct values in '{resource_id_column}'. This counts "
                 "everyone who did any work, not how many worked at the same time."
             )
+            suggestion.notes.append(suggestion.resource_count_note)
     return suggestion

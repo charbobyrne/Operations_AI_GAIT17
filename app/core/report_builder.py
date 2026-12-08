@@ -22,7 +22,7 @@ from app.core.ai_contracts import (
     InterpreterDraftV1,
 )
 from app.core.lineage import validate_stage_lineage
-from app.core.models import EvidencePackage
+from app.core.models import EvidencePackage, OperationalInputs
 from app.core.report_models import (
     CandidateFitConclusion,
     DataQualityConclusion,
@@ -57,6 +57,25 @@ INPUTS_CAVEAT = (
     "Offered utilization uses the user-supplied arrival rate and resource count; neither is "
     "measured from the duration data."
 )
+EXAMPLE_INPUTS_CAVEAT = (
+    "Offered utilization uses example values for the arrival rate and resource count (Quick "
+    "fill), not figures for this process."
+)
+DERIVED_INPUTS_CAVEAT = (
+    "Offered utilization uses an arrival rate and resource count estimated from the file's "
+    "timestamp and resource columns; neither is a measured service capacity."
+)
+# Used when the two values come from different places.
+RATE_ORIGIN = {
+    "entered": "entered by the user",
+    "example": "taken from a Quick fill example",
+    "derived": "estimated from the file's timestamps",
+}
+RESOURCE_ORIGIN = {
+    "entered": "entered by the user",
+    "example": "taken from a Quick fill example",
+    "derived": "counted from distinct IDs in the file",
+}
 OVERLOAD_CAVEAT = (
     "Demand exceeds the supplied resources: offered utilization is at or above 100%, so arrivals "
     "outpace service and a simulated queue would keep growing. Check the inputs, or simulate "
@@ -64,15 +83,38 @@ OVERLOAD_CAVEAT = (
 )
 
 
-def standing_caveats(evidence: EvidencePackage) -> list[str]:
-    """Code-written caveats the report always shows for the supplied inputs."""
+def inputs_caveat(inputs: OperationalInputs) -> str:
+    """Where the arrival rate and resource count came from, in one sentence."""
+
+    rate, resources = inputs.arrival_rate_source, inputs.resource_count_source
+    if rate == resources:
+        return {
+            "entered": INPUTS_CAVEAT,
+            "example": EXAMPLE_INPUTS_CAVEAT,
+            "derived": DERIVED_INPUTS_CAVEAT,
+        }[rate]
+    return (
+        f"Offered utilization uses an arrival rate {RATE_ORIGIN[rate]} and a resource count "
+        f"{RESOURCE_ORIGIN[resources]}; neither is measured from the duration data."
+    )
+
+
+def standing_caveats(evidence: EvidencePackage, with_notes: bool = True) -> list[str]:
+    """Code-written caveats the report always shows for the supplied inputs.
+
+    With `with_notes`, the caveats behind derived values follow, such as an arrival rate that
+    averages over quiet hours.
+    """
 
     utilization = evidence.offered_utilization
     if utilization is None:
         return []
+    caveats = [inputs_caveat(evidence.operational_inputs)]
     if 1 <= utilization <= IMPLAUSIBLE_UTILIZATION:
-        return [INPUTS_CAVEAT, OVERLOAD_CAVEAT]
-    return [INPUTS_CAVEAT]
+        caveats.append(OVERLOAD_CAVEAT)
+    if with_notes:
+        caveats += evidence.operational_inputs.notes
+    return caveats
 
 
 CRITIC_CAUTION_PREFIXES = ("Critic caution: ", "Critic caution on ")
@@ -182,7 +224,7 @@ def build_analyst_report(evidence: EvidencePackage) -> AnalystReportV1:
                     f"Offered utilization is {format_percent(evidence.offered_utilization)} "
                     "with the supplied inputs."
                 ),
-                qualification=" ".join(standing_caveats(evidence))[:400],
+                qualification=" ".join(standing_caveats(evidence, with_notes=False))[:400],
                 evidence=[_ref("evidence", "offered_utilization", "Computed from supplied inputs.")],
             )
         )
@@ -217,7 +259,7 @@ def build_analyst_report(evidence: EvidencePackage) -> AnalystReportV1:
             "Operational conclusions require arrival and resource information."
             if evidence.operational_inputs.arrival_rate_per_hour is None
             or evidence.operational_inputs.resource_count is None
-            else INPUTS_CAVEAT
+            else inputs_caveat(evidence.operational_inputs)
         ],
         missing_fields=list(evidence.missing_information)[:MAX_ITEMS],
         warnings=[],
