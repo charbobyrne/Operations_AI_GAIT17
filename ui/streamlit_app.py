@@ -244,30 +244,53 @@ def apply_column_suggestions(review, suggestion, candidates: list[str]) -> None:
         }
 
 
-def render_column_review(data: pd.DataFrame, data_label: str, candidates: list[str]) -> None:
-    """AI 1: an optional, separately approved call that suggests how to read the file."""
+def current_column_review(data: pd.DataFrame, data_label: str):
+    """The stored AI 1 review if it belongs to this file and has not been used by a run yet."""
 
-    st.info(
-        "**When to use the AI column review:** for your own file when the column names are "
-        "unclear, you are not sure of the time unit, or you have no arrival rate or resource "
-        "count. It suggests the duration column and unit. If the file has timestamps or "
-        "resource IDs, the rate and resource count are then computed from those columns by "
-        "code, not by the AI. Skip it when the setup below is already right, for example "
-        "with the included sample.",
-        icon=":material/help:",
-    )
-    with st.expander("Optional · AI column review (AI 1, one OpenAI call)", expanded=False):
+    stored = st.session_state.column_review
+    if stored and stored["label"] == data_label and stored["rows"] == len(data):
+        return stored
+    return None
+
+
+def render_column_review(
+    data: pd.DataFrame, data_label: str, candidates: list[str], column: str, unit: str
+) -> None:
+    """AI 1, step 1 of an OpenAI run: one approved call that suggests how to read the file.
+
+    The run that follows reuses this call's client, so its limit of three calls covers AI 1,
+    the Interpreter and the Critic together.
+    """
+
+    reviewed = current_column_review(data, data_label) is not None
+    with st.expander(
+        "Step 1 · AI column review (AI 1, one OpenAI call)" + (" · done" if reviewed else ""),
+        expanded=not reviewed,
+    ):
         st.caption(
-            "Sends column profiles and the first five rows, each cell cut to 40 characters, to "
-            "OpenAI. It suggests the duration column and unit, plus timestamp and resource "
-            "columns. Nothing changes until you apply the suggestions."
+            "An OpenAI run has three AI steps: AI 1 reviews the columns, you check the setup, "
+            "then AI 2 explains the results and AI 3 checks the explanation. AI 1 receives "
+            "column profiles and the first five rows, each cell cut to 40 characters. It "
+            "suggests the duration column and unit, plus timestamp and resource columns, from "
+            "which code computes the arrival rate and resource count. Nothing changes until "
+            "you apply the suggestions."
         )
         note = st.text_input("Anything the AI should know (optional)", max_chars=500, key="column_note")
         estimate = estimate_column_review(data, settings, note)
+        whole_run = ""
+        try:
+            rest = estimate_pipeline_cost(data, column, unit, settings)
+            whole_run = (
+                f" The whole run (AI 1, AI 2 and AI 3) is about "
+                f"**{format_usd(estimate.estimated_cost_usd + rest.estimated_cost_usd)}**, at most "
+                f"**{format_usd(estimate.maximum_cost_usd + rest.maximum_cost_usd)}**."
+            )
+        except (AnalysisError, ValueError):
+            pass
         st.markdown(
-            f"About **{format_usd(estimate.estimated_cost_usd)}**, at most "
+            f"AI 1: about **{format_usd(estimate.estimated_cost_usd)}**, at most "
             f"**{format_usd(estimate.maximum_cost_usd)}** "
-            f"({estimate.maximum_input_tokens + estimate.maximum_output_tokens:,} tokens)."
+            f"({estimate.maximum_input_tokens + estimate.maximum_output_tokens:,} tokens).{whole_run}"
         )
         approval_key = (
             f"approve_columns_{hash((data_label, len(data)))}_"
@@ -281,6 +304,7 @@ def render_column_review(data: pd.DataFrame, data_label: str, candidates: list[s
         if st.button("Review columns with AI", disabled=not approved, width="stretch"):
             st.session_state.column_reviews_started += 1
             st.session_state.column_review_error = None
+            st.session_state.run_client = None
             client = OpenAIClient(settings)
             try:
                 with st.spinner("Reviewing columns..."):
@@ -292,6 +316,8 @@ def render_column_review(data: pd.DataFrame, data_label: str, candidates: list[s
                     "dropped": dropped,
                     "usage": list(client.usage_records),
                 }
+                # AI 2 and AI 3 of this run reuse the client, within its limit of three calls.
+                st.session_state.run_client = client
             except (OpenAIError, RuntimeError, ValueError) as exc:
                 st.session_state.column_review = None
                 used = sum(record.total_tokens for record in client.usage_records)
@@ -309,8 +335,8 @@ def render_column_review(data: pd.DataFrame, data_label: str, candidates: list[s
 
         if st.session_state.column_review_error:
             st.error(st.session_state.column_review_error)
-        stored = st.session_state.column_review
-        if not stored or stored["label"] != data_label or stored["rows"] != len(data):
+        stored = current_column_review(data, data_label)
+        if stored is None:
             return
         review = stored["review"]
         suggestion = estimate_inputs_from_columns(
@@ -343,7 +369,10 @@ def render_column_review(data: pd.DataFrame, data_label: str, candidates: list[s
             args=(review, suggestion, candidates),
             width="stretch",
         )
-        st.caption(f"Review used {used:,} tokens. Suggestions are provisional; check them first.")
+        st.caption(
+            f"Review used {used:,} tokens. Suggestions are provisional: check the setup below, "
+            "then run AI 2 and AI 3. The report records what AI 1 suggested and what you kept."
+        )
 
 
 def render_data_quality_chart(evidence) -> None:
@@ -669,6 +698,7 @@ for key, default in {
     "column_reviews_started": 0,
     "column_review": None,
     "column_review_error": None,
+    "run_client": None,
     "arrival_rate_input": None,
     "resource_count_input": None,
     "input_preset": CHOOSE_PRESET,
@@ -804,7 +834,7 @@ with st.expander("Analysis setup", expanded=st.session_state.pipeline_result is 
     available_modes = ["Offline"] + (["OpenAI"] if settings.openai_api_key else [])
     mode = control_right.selectbox("Pipeline mode", available_modes)
     if mode == "OpenAI":
-        render_column_review(data, data_label, candidates)
+        render_column_review(data, data_label, candidates, column, unit)
 
     preset_column, rate_column, resource_column = st.columns([1.2, 1, 1])
     preset_column.selectbox(
@@ -847,8 +877,8 @@ with st.expander("Analysis setup", expanded=st.session_state.pipeline_result is 
 
     if mode == "OpenAI":
         st.caption(
-            "Live mode makes two bounded calls: the Interpreter (AI 2) and the Critic (AI 3). "
-            "The optional AI column review (AI 1) is one more, separately approved call."
+            "Run analysis makes two bounded calls: the Interpreter (AI 2) and the Critic (AI 3). "
+            "With the column review (AI 1) from step 1, the run uses three calls, the limit."
         )
     else:
         st.caption("Offline mode runs the full deterministic pipeline without API credits.")
@@ -865,7 +895,21 @@ with st.expander("Analysis setup", expanded=st.session_state.pipeline_result is 
 
     exclusions_confirmed = render_exclusion_confirmation(data, data_label, column, unit)
     run_approved = exclusions_confirmed
+    column_review = current_column_review(data, data_label) if mode == "OpenAI" else None
     if mode == "OpenAI":
+        if column_review is None:
+            skip_review = st.checkbox(
+                "Run without the AI column review (AI 2 and AI 3 only)",
+                key=f"skip_review_{hash((data_label, len(data)))}_{st.session_state.live_runs_started}",
+                help="Step 1 is the standard first AI step; skip it only when the setup is already right.",
+            )
+            run_approved = run_approved and skip_review
+        else:
+            spent = column_review["usage"]
+            st.caption(
+                f"AI 1 already used {sum(r.total_tokens for r in spent):,} tokens "
+                f"(about {format_usd(usage_cost_usd(spent, settings))}) for this run."
+            )
         # Both boxes always render; the run needs both ticked.
         tokens_approved = cost_estimate is not None and confirm_token_allowance(
             cost_estimate,
@@ -881,7 +925,13 @@ with st.expander("Analysis setup", expanded=st.session_state.pipeline_result is 
         ai_client = None
         try:
             with st.spinner("Validating data, fitting distributions, and preparing the report..."):
-                ai_client = OpenAIClient(settings) if mode == "OpenAI" else None
+                review_client = st.session_state.run_client
+                if mode != "OpenAI":
+                    ai_client = None
+                elif column_review is not None and review_client is not None:
+                    ai_client = review_client  # one client, one limit of three calls, per run
+                else:
+                    ai_client = OpenAIClient(settings)
                 st.session_state.pipeline_result = run_pipeline(
                     data,
                     column,
@@ -889,6 +939,7 @@ with st.expander("Analysis setup", expanded=st.session_state.pipeline_result is 
                     ai_client=ai_client,
                     inputs=operational_inputs,
                     exclusions_confirmed=exclusions_confirmed,
+                    column_review=column_review["review"] if column_review else None,
                 )
             result_now = st.session_state.pipeline_result
             if result_now.ai_fallback:
@@ -929,6 +980,9 @@ with st.expander("Analysis setup", expanded=st.session_state.pipeline_result is 
         if mode == "OpenAI":
             # A new approval key unticks the allowance box, so each live run needs a fresh approval.
             st.session_state.live_runs_started += 1
+            # The review and its client belong to the run that used them; the next run starts again.
+            st.session_state.column_review = None
+            st.session_state.run_client = None
             st.rerun()
 
     for level, text in st.session_state.run_messages:

@@ -7,6 +7,7 @@ from openai import APITimeoutError, OpenAI
 from openai.lib._parsing._responses import type_to_text_format_param
 from pydantic import BaseModel, ValidationError
 
+from app.ai.catalog import MODEL_CATALOG
 from app.core.config import Settings
 from app.core.models import AIUsageRecord
 
@@ -104,6 +105,9 @@ class OpenAIClient:
             model = profile.model
         else:
             model = self.settings.openai_model_critic if critic else self.settings.openai_model_primary
+            # A configured model in the catalog gets its reasoning setting (gpt-6.2-sol needs
+            # "low"; it rejects "none"). Other models are called without a reasoning parameter.
+            profile = MODEL_CATALOG.get(model)
         arguments = {
             "model": model,
             "instructions": instructions,

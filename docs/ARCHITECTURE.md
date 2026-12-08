@@ -40,8 +40,9 @@ before display. See [LOCAL_REPORT_CHAT.md](LOCAL_REPORT_CHAT.md) for setup and s
 
 ## AI stages
 
-The three AI stages follow the revised proposal: an optional AI 1 column review before analysis,
-AI 2 Interpreter, and AI 3 Critic. Each writes a small bounded contract
+The three AI stages follow the revised proposal: AI 1 column review, then human review of the
+setup, then AI 2 Interpreter and AI 3 Critic. In the app all three use one client, so its limit of
+three calls covers the whole run; the report records what AI 1 suggested and what the user kept. Each writes a small bounded contract
 (`app/core/ai_contracts.py`), and code builds every report (`app/core/report_builder.py`). A failed
 stage falls back to the code-written explanation. See [AI_STAGES.md](AI_STAGES.md).
 

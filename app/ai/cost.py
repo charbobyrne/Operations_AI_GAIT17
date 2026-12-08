@@ -159,6 +159,10 @@ def calibration_ratios(history: list[UsageHistoryEntry]) -> tuple[float, float, 
 
 
 def _combine(stages: list[StageEstimate], settings: Settings, history: list[UsageHistoryEntry]) -> CostEstimate:
+    # Only runs of the configured models calibrate: another model writes a different number of
+    # tokens for the same evidence (gpt-6.2-sol also reasons), so its ratios would mislead.
+    models = {settings.openai_model_primary, settings.openai_model_critic}
+    history = [entry for entry in history if set(entry.models) <= models]
     input_ratio, output_ratio, runs = calibration_ratios(history)
     maximum_input = sum(stage.maximum_input_tokens for stage in stages)
     maximum_output = sum(stage.maximum_output_tokens for stage in stages)

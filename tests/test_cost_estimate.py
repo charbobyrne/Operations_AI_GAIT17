@@ -31,6 +31,8 @@ def settings() -> Settings:
     return Settings(
         _env_file=None,
         openai_api_key="",
+        openai_model_primary="fake-model",
+        openai_model_critic="fake-model",
         openai_price_input_per_million=1.0,
         openai_price_output_per_million=4.0,
     )
@@ -215,3 +217,15 @@ def test_column_review_usage_is_recorded_but_never_calibrates(
     assert len(load_usage_history(history)) == 1
     assert estimate.calibration_runs == 0
     assert record_column_review_usage(frame, [], settings, history_path=history) is None
+
+
+def test_runs_of_another_model_do_not_calibrate(settings: Settings, frame: pd.DataFrame, tmp_path: Path) -> None:
+    history = tmp_path / "usage_history.jsonl"
+    estimate = estimate_pipeline_cost(frame, "duration", "minutes", settings, history)
+    record_pipeline_usage(estimate, usage(9_000, 900), settings, history, completed=True)
+    assert estimate_pipeline_cost(frame, "duration", "minutes", settings, history).calibration_runs == 1
+
+    switched = settings.model_copy(
+        update={"openai_model_primary": "gpt-6.2-sol", "openai_model_critic": "gpt-6.2-sol"}
+    )
+    assert estimate_pipeline_cost(frame, "duration", "minutes", switched, history).calibration_runs == 0

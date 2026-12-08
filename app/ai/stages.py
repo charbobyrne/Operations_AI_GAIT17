@@ -1,6 +1,6 @@
 """The three bounded AI stages, as described in the project proposal.
 
-- AI 1, Data Analyst (optional, before analysis): reads column names and a few sample rows and
+- AI 1, Data Analyst (step 1 of an OpenAI run, before analysis): reads column names and a few sample rows and
   suggests column meanings, quality flags, and questions for the user.
 - AI 2, Interpreter: explains the computed evidence in plain language, with assumptions labeled.
 - AI 3, Critic: lists corrections, cautions, and unsupported claims to remove before display.

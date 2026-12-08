@@ -1,5 +1,56 @@
 # Operations AI assisted development log
 
+## 2026-12-07 - Evaluation set and P4 on gpt-6.2-sol
+
+- **Assistant or tool:** Claude Code (Claude Opus 5.5) development agent.
+- **Objective:** Verify the new default model on the shared evaluation set and the proposal's
+  feasibility test before committing the switch.
+- **AI contribution:** added a one-case live runner, ran every case and the P4 runs one per
+  command, read every AI sentence of the P4 reports, recorded the results.
+- **Decisions influenced:** P4 criteria and verdict rule kept exactly as written for gpt-4.1-mini;
+  P4 runs without AI 1, as its protocol specifies.
+- **Files affected:** `scripts/run_evaluation_case.py`, `evaluation/README.md`, the P4 and T1 docs,
+  both logs.
+- **Verification:** evaluation set 8/8; P4 C1-C7 on all runs; independent check 11/11 per run.
+- **Product API usage:** Yes, on gpt-6.2-sol: 7 evaluation runs (~$0.094), 3 P4 runs and 1
+  planted-claim call (~$0.050). At most two calls per run, no retries.
+- **Human follow-up:** none.
+
+## 2026-12-07 - Default model switched to gpt-6.2-sol
+
+- **Assistant or tool:** Claude Code (Claude Opus 5.5) development agent.
+- **Objective:** Make the T1 recommendation the app's default, on the developer's decision.
+- **AI contribution:** changed the default model and prices, sent sol's reasoning setting from the
+  catalog, limited cost calibration to the configured model, updated tests and the T1 doc.
+- **Decisions influenced:** reasoning effort from one source (the catalog) rather than a new
+  setting; old-model history kept but no longer used for calibration.
+- **Files affected:** `app/core/config.py`, `.env.example`, `app/ai/client.py`, `app/ai/cost.py`,
+  `tests/test_model_comparison.py`, `tests/test_cost_estimate.py`, the T1 doc, both logs; the
+  untracked `.env` (model lines only).
+- **Verification:** 291 offline tests and ruff; one manually started live run of the P3 flow on
+  the sample data (`run_e2e_demo.py --column-review --confirm-exclusions`): three calls on one
+  client (AI 1, Interpreter, Critic), all on gpt-6.2-sol, no fallback, grounding passed, the review
+  recorded in the report, calibration entry with only the two analysis stages.
+- **Product API usage:** Yes, one run: 3 calls, 7,801 tokens, about $0.023 (estimate $0.024). No retries.
+- **Human follow-up:** the developer made the model decision.
+
+## 2026-12-07 - P3: AI 1 in the standard OpenAI flow
+
+- **Assistant or tool:** Claude Code (Claude Opus 5.5) development agent.
+- **Objective:** Make the column review the first step of every OpenAI run, as in the proposal's
+  workflow, within the limit of three calls per run.
+- **AI contribution:** designed the flow (AI 1, human review, AI 2 and AI 3 on one client),
+  implemented the UI, pipeline and demo-script changes, wrote the tests and updated the docs.
+- **Decisions influenced:** reuse one client so the existing call limit covers the whole run
+  instead of adding a new counter; allow skipping AI 1 only by an explicit choice; record the
+  user's review in the report; reset the review after each live run.
+- **Files affected:** `ui/streamlit_app.py`, `app/orchestration/pipeline.py`, `app/core/models.py`,
+  `app/core/report_builder.py`, `app/ai/stages.py`, `scripts/run_e2e_demo.py`,
+  `tests/test_pipeline.py`, `tests/test_streamlit_app.py`, README, ARCHITECTURE, AI_STAGES, both logs.
+- **Verification:** 289 offline tests and ruff; browser check of the layout with no model call.
+- **Product API usage:** None. All tests use fake clients or a fake SDK.
+- **Human follow-up:** one manually started live run to confirm the flow end to end.
+
 ## 2026-12-07 - Contrast words in the negation check
 
 - **Assistant or tool:** Claude Code (Claude Opus 5.5) development agent.

@@ -351,3 +351,104 @@ def test_cautions_aimed_at_a_claim_are_only_dropped_by_shared_words() -> None:
 
     assert repeats_caveat(f"Critic caution: {caution}", SEMICOLON_SHOWN)
     assert not repeats_caveat(f"Critic caution on 'c3': {caution}", SEMICOLON_SHOWN)
+
+
+def openai_client_with_fake_sdk():
+    """A real OpenAIClient, with its limits, over a fake SDK that answers by schema name."""
+
+    from types import SimpleNamespace
+
+    from app.ai.client import OpenAIClient
+    from app.core.ai_contracts import ColumnReviewV1
+    from app.core.config import Settings
+
+    replies = {
+        "ColumnReviewV1": ColumnReviewV1(duration_column="duration", duration_unit="minutes"),
+        "InterpreterDraftV1": DRAFT,
+        "CriticReviewV1": CriticReviewV1(verdict="pass"),
+    }
+    calls: list[str] = []
+
+    def create(**kwargs):
+        name = kwargs["text"]["format"]["name"]
+        calls.append(name)
+        return SimpleNamespace(
+            status="completed",
+            incomplete_details=None,
+            output_text=replies[name].model_dump_json(),
+            output=[],
+            usage=SimpleNamespace(input_tokens=10, output_tokens=5, total_tokens=15),
+        )
+
+    client = OpenAIClient.__new__(OpenAIClient)
+    client.settings = Settings(openai_api_key="test-key")
+    client.profile = None
+    client.client = SimpleNamespace(responses=SimpleNamespace(create=create))
+    client.usage_records = []
+    client.call_count = 0
+    return client, calls
+
+
+def test_column_review_and_run_share_one_limit_of_three_calls() -> None:
+    from app.orchestration.pipeline import review_columns
+
+    client, calls = openai_client_with_fake_sdk()
+    review, dropped = review_columns(FRAME, client)
+    result = run_pipeline(FRAME, "duration", "minutes", ai_client=client, column_review=review)
+
+    assert calls == ["ColumnReviewV1", "InterpreterDraftV1", "CriticReviewV1"]
+    assert dropped == [] and result.ai_completed
+    assert [record.task for record in result.usage] == ["data_analyst", "interpreter", "critic"]
+    assert result.column_review == review
+    note = "AI 1 suggested the duration column 'duration' in minutes; the user reviewed and kept it."
+    assert result.evidence.column_review_note == note
+    assert note in result.evidence.known_facts
+    assert note in result.final_report.data_quality.summary
+    # The limit covers the whole run: a fourth call on the same client is refused before the SDK.
+    with pytest.raises(RuntimeError, match="call budget exhausted"):
+        review_columns(FRAME, client)
+    assert len(calls) == 3
+
+
+@pytest.mark.parametrize(
+    ("suggested", "unit", "expected"),
+    [
+        (
+            ("duration", "seconds"),
+            "minutes",
+            ("AI 1 suggested the duration column 'duration' in seconds; the user reviewed it and "
+            "chose 'duration' in minutes."),
+        ),
+        (
+            (None, "unknown"),
+            "minutes",
+            "AI 1 suggested no duration column; the user reviewed it and chose 'duration' in minutes.",
+        ),
+    ],
+)
+def test_column_review_note_records_the_users_change(suggested, unit, expected) -> None:
+    from app.core.ai_contracts import ColumnReviewV1
+    from app.orchestration.pipeline import describe_column_review
+
+    review = ColumnReviewV1(duration_column=suggested[0], duration_unit=suggested[1])
+
+    assert describe_column_review(review, "duration", unit) == expected
+
+
+def test_run_usage_history_leaves_out_the_column_review(tmp_path) -> None:
+    from app.ai.cost import load_usage_history
+    from app.core.config import Settings
+    from app.orchestration.pipeline import estimate_pipeline_cost, record_pipeline_usage
+
+    settings = Settings(openai_api_key="test-key")
+    history = tmp_path / "usage_history.jsonl"
+    estimate = estimate_pipeline_cost(FRAME, "duration", "minutes", settings, history)
+    usage = [
+        AIUsageRecord(task=task, model="fake-model", input_tokens=10, output_tokens=5, total_tokens=15)
+        for task in ("data_analyst", "interpreter", "critic")
+    ]
+
+    record_pipeline_usage(estimate, usage, settings, history, completed=True)
+
+    entry = load_usage_history(history)[0]
+    assert entry.stage_tasks == ["interpreter", "critic"] and entry.completed

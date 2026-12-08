@@ -15,7 +15,14 @@ from app.analysis.statistics import describe_exclusions, preview_exclusions
 from app.core.config import get_settings
 from app.core.models import OperationalInputs
 from app.data.csv_loader import load_csv
-from app.orchestration.pipeline import estimate_pipeline_cost, record_pipeline_usage, run_pipeline
+from app.orchestration.pipeline import (
+    estimate_column_review,
+    estimate_pipeline_cost,
+    record_column_review_usage,
+    record_pipeline_usage,
+    review_columns,
+    run_pipeline,
+)
 
 DEFAULT_INPUT = ROOT / "sample_data" / "call_center_calls.csv"
 DEFAULT_OUTPUT = ROOT / "output" / "sample_e2e_report.json"
@@ -49,6 +56,12 @@ def parse_args() -> argparse.Namespace:
         help="Confirm the unit and the rows validation excludes (required when any are excluded)",
     )
     parser.add_argument(
+        "--column-review",
+        action="store_true",
+        help="Start with AI 1, the column review (the app's standard OpenAI flow). --column and "
+        "--unit are your review of its suggestion; the run's three calls share one client.",
+    )
+    parser.add_argument(
         "--model",
         choices=sorted(MODEL_CATALOG),
         default=None,
@@ -75,6 +88,9 @@ def main() -> int:
         settings = settings_for(profile, settings)
     key_name = "ANTHROPIC_API_KEY" if profile and profile.provider == "anthropic" else "OPENAI_API_KEY"
     key = settings.anthropic_api_key if key_name == "ANTHROPIC_API_KEY" else settings.openai_api_key
+    if args.offline and args.column_review:
+        print("--column-review needs a live model; it cannot run with --offline.", file=sys.stderr)
+        return 2
     if not args.offline and not key:
         print(
             f"{key_name} is missing. Copy .env.example to .env and add your key, "
@@ -107,12 +123,35 @@ def main() -> int:
     else:
         client = OpenAIClient(settings, profile)
     estimate = None
+    column_review = None
     if client is not None:
         estimate = estimate_pipeline_cost(frame, args.column, args.unit, settings, inputs=inputs)
+        calls = "two calls"
+        about, most = estimate.estimated_cost_usd, estimate.maximum_cost_usd
+        if args.column_review:
+            first = estimate_column_review(frame, settings)
+            calls = "three calls"
+            about, most = about + first.estimated_cost_usd, most + first.maximum_cost_usd
+        print(f"Estimated cost: about ${about:.4f}, at most ${most:.4f} ({calls}, no retries).")
+    if args.column_review:
+        print("AI 1: reviewing the columns...")
+        try:
+            column_review, dropped = review_columns(frame, client)
+        finally:
+            if profile is None:
+                record_column_review_usage(
+                    frame, client.usage_records, settings, completed=column_review is not None
+                )
         print(
-            f"Estimated cost: about ${estimate.estimated_cost_usd:.4f}, "
-            f"at most ${estimate.maximum_cost_usd:.4f} (two calls, no retries)."
+            f"AI 1 suggests: duration column {column_review.duration_column or 'none'} "
+            f"({column_review.duration_unit}); arrival timestamps "
+            f"{column_review.arrival_time_column or 'none'}; resource IDs "
+            f"{column_review.resource_id_column or 'none'}."
         )
+        for item in dropped:
+            print(f"Ignored a suggestion: {item}.")
+        if (column_review.duration_column, column_review.duration_unit) != (args.column, args.unit):
+            print(f"Your review (--column, --unit) differs: {args.column} in {args.unit} is used.")
 
     print(f"Analyzing {len(frame)} rows from {args.input.name}...")
     model_name = profile.model if profile else settings.openai_model_primary
@@ -128,6 +167,7 @@ def main() -> int:
         ai_client=client,
         inputs=inputs,
         exclusions_confirmed=args.confirm_exclusions,
+        column_review=column_review,
     )
     # Comparison runs use other tokenizers and prices; they must not calibrate the app's estimate.
     if estimate is not None and profile is None:

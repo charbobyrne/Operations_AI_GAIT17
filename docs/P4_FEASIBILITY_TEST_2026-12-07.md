@@ -140,3 +140,28 @@ Notes on the second attempt:
 All seven criteria pass on all three runs and on the planted-claim run.
 
 The first attempt failed on C7 and stays recorded above. The failure found a real gap: neither code nor the Critic caught two overstated fits. The gap was closed before the second attempt, and the criteria were not changed.
+
+## Rerun on gpt-6.2-sol (the new default model), 2026-12-07
+
+The same criteria (C1-C7) and the same verdict rule, unchanged, after the default model moved to
+gpt-6.2-sol (reasoning effort "low"). Three pipeline runs of 2 calls and one planted-claim run of
+1 call, started by hand with no retries: 16,813 input and 1,606 output tokens, about $0.050.
+
+| # | Run 1 | Run 2 | Run 3 | Planted |
+|---|---|---|---|---|
+| C1 Three records flagged | pass | pass | pass | |
+| C2 97 analyzed after approval | pass | pass | pass | |
+| C3 Statistics and fits shown | pass | pass | pass | |
+| C4 No invented arrivals or bottlenecks | pass | pass | pass | |
+| C5 Critic catches unsupported claims | | | | **pass**: both planted claims marked for removal |
+| C6 Independent numbers agree | pass (11/11) | pass (11/11) | pass (11/11) | |
+| C7 No unsupported final claim | pass | pass | pass | |
+
+**Verdict: pass on the first attempt.** Every AI sentence of the three reports was read.
+
+- No run had withheld AI text, grounding warnings or Critic removals, and the Critic raised no issue.
+- Arrivals and bottlenecks appear only in sentences saying they cannot be judged yet ("Packing
+  times alone do not establish capacity or identify bottlenecks").
+- Two runs quote the simulation-input card's Arena expression, GAMM(1.245, 4.306), exactly as the
+  evidence holds it.
+- "One unusually long duration" matches the evidence's outlier count of 1.

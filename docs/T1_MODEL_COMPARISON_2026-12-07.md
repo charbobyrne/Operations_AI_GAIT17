@@ -174,3 +174,20 @@ What the extra rounds showed:
 - **Recommendation unchanged: gpt-6.2-sol.** It is the only qualifying model below Opus's price
   that completed 15/15 without wrong removals. The four 15/15 models have the same interval
   (80-100%), so these runs cannot rank them on reliability. Cost and Critic behavior decide.
+
+## Decision (2026-12-07)
+
+The developer chose **gpt-6.2-sol** as the app's default for both stages, after reviewing the
+results above. It runs at reasoning effort "low" (taken from `app/ai/catalog.py`), inside the
+unchanged limits. Default prices in `app/core/config.py` and `.env.example` are $2.00 input and
+$10.00 output per million tokens. The cost estimate now calibrates only on runs of the configured
+model, so gpt-4.1-mini history no longer adjusts it.
+
+Checks on gpt-6.2-sol after the switch, all passed:
+
+- **Evaluation set:** 8 of 8 cases pass, run with `scripts/run_evaluation_case.py --live`, one case
+  per command. `all_invalid` is refused before any AI call, as expected. The 7 paid runs had no
+  withheld AI text, no grounding warnings and no Critic removals; cost about $0.094.
+- **P4 feasibility test:** C1-C7 pass on all three runs and the planted-claim check, on the first
+  attempt; cost about $0.050. See `docs/P4_FEASIBILITY_TEST_2026-12-07.md`.
+- **P3 three-call flow:** one live run passed; cost about $0.023.

@@ -1,5 +1,79 @@
 # Operations AI development log
 
+## 2026-12-07 - Evaluation set and P4 rerun on gpt-6.2-sol
+
+### Added
+
+- `scripts/run_evaluation_case.py`: runs one evaluation case, offline or with `--live` (one bounded
+  run on the configured model), prints its score and can save the report.
+
+### Results
+
+- Evaluation set on gpt-6.2-sol: 8 of 8 pass; no withheld AI text, warnings or removals (~$0.094).
+- P4 feasibility test on gpt-6.2-sol: C1-C7 pass on every run, first attempt (~$0.050).
+- With the P3 live run, the model switch is verified. Live checks after the switch: ~$0.17.
+
+### Validation
+
+- `python -m pytest`: 291 passed. `python -m ruff check .`: clean.
+
+### Next work
+
+- Freeze and verify (V1-V3), then the course deliverables.
+
+## 2026-12-07 - gpt-6.2-sol is the default model
+
+### Changed
+
+- Default `openai_model_primary` and `openai_model_critic` are `gpt-6.2-sol` (config,
+  `.env.example`, and the developer's local `.env` model lines). Default prices are $2.00 / $10.00
+  per million tokens. Reason: T1 (gpt-4.1-mini shuts down 2027-01-14; sol completed 15/15 with no
+  wrong Critic removals).
+- `OpenAIClient` takes the reasoning setting of a configured model from the catalog, so sol is
+  called with effort "low" (it rejects "none"). Models outside the catalog get no reasoning
+  parameter, as before.
+- Cost calibration uses only history entries of the configured models.
+- No safety limit changed. Cost per run rises from about $0.0026 to about $0.015.
+
+### Validation
+
+- `python -m pytest`: 291 passed (2 new tests). `python -m ruff check .`: clean.
+
+### Next work
+
+- Done: one live run of the three-call flow on sol passed (3 calls, about $0.023, no fallback).
+- Run the evaluation set and the P4 feasibility test on sol.
+
+## 2026-12-07 - P3: AI 1 column review as step 1 of every OpenAI run
+
+### Changed
+
+- The app's OpenAI mode starts with step 1, the AI column review (AI 1), open by default. A run
+  without it needs the explicit box "Run without the AI column review (AI 2 and AI 3 only)".
+- The run reuses the client that made the AI 1 call, so the client's limit of three calls covers
+  AI 1, the Interpreter and the Critic together. After a live run the review and its client are
+  cleared, so the next run starts at step 1 again. No limit was changed.
+- `build_evidence` and `run_pipeline` take the review; the evidence gains `column_review_note`
+  (what AI 1 suggested and whether the user kept or changed it), shown as a known fact and in the
+  report's data-quality summary. `PipelineResult.column_review` keeps the review in the JSON report.
+- Step 1 shows the AI 1 cost and the whole run's cost; the run panel shows the tokens AI 1 used.
+- AI 1 calls are left out of the run's calibration entry (they are recorded on their own).
+- `scripts/run_e2e_demo.py --column-review`: AI 1 first, `--column`/`--unit` as the user's review,
+  all three calls on one client.
+- README, ARCHITECTURE and AI_STAGES no longer call AI 1 optional.
+
+### Validation
+
+- New tests: the shared limit of three calls with a real `OpenAIClient` over a fake SDK, the review
+  note, calibration without AI 1, and the UI flow (step 1, explicit skip, client reuse, reset).
+- `python -m pytest`: 289 passed. `python -m ruff check .`: clean. Layout checked in the browser
+  in OpenAI mode without making a call.
+
+### Next work
+
+- One manual live run with `--column-review` to confirm the three-call flow against the API.
+- Model decision (T1), then the freeze checks (V1-V3).
+
 ## 2026-12-07 - "rather than" and "instead of" count as negations
 
 ### Changed

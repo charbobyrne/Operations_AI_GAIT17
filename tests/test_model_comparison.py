@@ -198,7 +198,7 @@ def make_openai(model: str | None) -> OpenAIClient:
 @pytest.mark.parametrize(
     ("model", "expected_model", "reasoning"),
     [
-        (None, "gpt-4.1-mini", None),
+        (None, "gpt-6.2-sol", {"effort": "low"}),  # the default model, reasoning from the catalog
         ("gpt-4.1-mini", "gpt-4.1-mini", None),
         ("gpt-6-luna", "gpt-6-luna", {"effort": "none"}),
         ("gpt-6.1-terra", "gpt-6.1-terra", {"effort": "none"}),
@@ -292,3 +292,14 @@ def test_rounds_are_read_from_file_names_and_failures_are_labelled(tmp_path) -> 
     summary = summarize_models(rows)[0]
     # The offline round-1 run made no calls, so it counts as not completed ("other").
     assert summary.runs == 2 and summary.failure_kinds == {"other": 1, "invalid JSON": 1}
+
+
+def test_default_client_sends_no_reasoning_for_a_model_outside_the_catalog() -> None:
+    settings = Settings(
+        openai_api_key="test-key", openai_model_primary="custom-model", openai_model_critic="custom-model"
+    )
+    client = OpenAIClient(settings)
+    client.client = SimpleNamespace(responses=FakeResponses())
+    generate_once(client)
+    call = client.client.responses.calls[0]
+    assert call["model"] == "custom-model" and "reasoning" not in call

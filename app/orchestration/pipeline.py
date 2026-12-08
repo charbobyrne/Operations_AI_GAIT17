@@ -48,6 +48,20 @@ USAGE_HISTORY_PATH = Path(__file__).resolve().parents[2] / "output" / "usage_his
 # A failed AI stage never stops the run: the computed explanation is shown instead.
 AI_STAGE_FAILURES = (AIOutputError, OpenAIError, RuntimeError, ValueError)
 MAX_FALLBACK_REASON = 300
+COLUMN_REVIEW_TASK = "data_analyst"
+
+
+def describe_column_review(review: ColumnReviewV1, column: str, unit: str) -> str:
+    """What AI 1 suggested for the duration column and unit, and what the user confirmed."""
+
+    suggested_unit = review.duration_unit if review.duration_unit != "unknown" else "an unknown unit"
+    if review.duration_column is None:
+        suggestion = "AI 1 suggested no duration column"
+    else:
+        suggestion = f"AI 1 suggested the duration column '{review.duration_column}' in {suggested_unit}"
+    if review.duration_column == column and review.duration_unit == unit:
+        return f"{suggestion}; the user reviewed and kept it."
+    return f"{suggestion}; the user reviewed it and chose '{column}' in {unit}."
 
 
 def build_evidence(
@@ -56,10 +70,16 @@ def build_evidence(
     unit: str,
     inputs: OperationalInputs | None = None,
     exclusions_confirmed: bool = False,
+    column_review: ColumnReviewV1 | None = None,
 ) -> tuple[EvidencePackage, VisualizationData]:
     """All deterministic analysis: statistics, fits, supplied inputs, and readiness."""
 
     evidence = analyze_duration_column(frame, column, unit)
+    if column_review is not None:
+        note = describe_column_review(column_review, column, unit)
+        evidence = evidence.model_copy(
+            update={"column_review_note": note, "known_facts": [*evidence.known_facts, note]}
+        )
     if exclusions_confirmed:
         evidence = evidence.model_copy(
             update={
@@ -83,8 +103,14 @@ def run_pipeline(
     ai_client: AIClient | None = None,
     inputs: OperationalInputs | None = None,
     exclusions_confirmed: bool = False,
+    column_review: ColumnReviewV1 | None = None,
 ) -> PipelineResult:
-    evidence, visualizations = build_evidence(frame, column, unit, inputs, exclusions_confirmed)
+    """One analysis run. With a client that already made the AI 1 column review, the run's usage
+    covers all three calls, and the client's limit of three calls applies to the whole run."""
+
+    evidence, visualizations = build_evidence(
+        frame, column, unit, inputs, exclusions_confirmed, column_review
+    )
     analyst_report = build_analyst_report(evidence)
     interpreter_report, removed = build_interpreter_report(
         evidence, analyst_report, computed_interpreter_draft(evidence)
@@ -149,6 +175,7 @@ def run_pipeline(
         ai_enabled=ai_client is not None,
         usage=list(ai_client.usage_records) if ai_client is not None else [],
         critic_review=review,
+        column_review=column_review,
         ai_fallback=fallback,
     )
 
@@ -194,6 +221,8 @@ def record_pipeline_usage(
     `completed` must be true only when every AI stage succeeded; only such runs calibrate.
     """
 
+    # AI 1 is recorded on its own when it runs, so its call is left out of the run's entry.
+    usage = [record for record in usage if record.task != COLUMN_REVIEW_TASK]
     if not usage:
         return None
     return append_usage_history(history_path, estimate, usage, settings, completed=completed)

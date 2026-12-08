@@ -20,3 +20,4 @@ Thumbs.db
 output/*.json
 output/*.jsonl
 output/t1/
+output/eval_sol/

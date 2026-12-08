@@ -54,7 +54,7 @@
   <div class="legend" aria-hidden="true">
     <span><svg width="14" height="14"><circle cx="7" cy="7" r="5" fill="var(--openai)" stroke="var(--surface-1)" stroke-width="2"/></svg>OpenAI</span>
     <span><svg width="14" height="14"><rect x="2" y="2" width="10" height="10" rx="2" fill="var(--anthropic)" stroke="var(--surface-1)" stroke-width="2"/></svg>Anthropic</span>
-    <span><svg width="18" height="14"><circle cx="9" cy="7" r="6" fill="none" stroke="var(--text-secondary)" stroke-width="1.5" stroke-dasharray="3 2"/></svg>Critic removed correct text</span>
+    <span><svg width="18" height="14"><circle cx="9" cy="7" r="6" fill="none" stroke="var(--text-secondary)" stroke-width="1.5" stroke-dasharray="3 2"/></svg>Critic wrongly deleted accurate text (an error)</span>
   </div>
   <svg id="chart" viewBox="0 0 840 440" role="img"
        aria-label="Scatter chart of run completion rate against cost per run for seven models. Table view below."></svg>
@@ -74,7 +74,7 @@
 const DATA = [
   { model: "gpt-4.1-mini", provider: "OpenAI", runs: 15, done: 15, low: 0.796, high: 1.0, cost: 0.00258, failures: "none", note: "Current model; shuts down 2027-01-14" },
   { model: "gpt-6-luna", provider: "OpenAI", runs: 15, done: 10, low: 0.417, high: 0.848, cost: 0.00066, failures: "5 invalid JSON; both runs with diagnostics showed a two-part reply", note: "OpenAI's named replacement" },
-  { model: "gpt-6.1-terra", provider: "OpenAI", runs: 15, done: 15, low: 0.796, high: 1.0, cost: 0.00661, failures: "none", note: "Critic removed 5 correct statements in 3 runs", wrong: true },
+  { model: "gpt-6.1-terra", provider: "OpenAI", runs: 15, done: 15, low: 0.796, high: 1.0, cost: 0.00661, failures: "none", note: "Critic wrongly deleted 5 accurate statements in 3 runs", wrong: true },
   { model: "gpt-6.2-sol", provider: "OpenAI", runs: 15, done: 15, low: 0.796, high: 1.0, cost: 0.01541, failures: "none", note: "Recommended replacement" },
   { model: "claude-haiku-5-5", provider: "Anthropic", runs: 15, done: 11, low: 0.480, high: 0.891, cost: 0.00125, failures: "4 length-limit overruns", note: "" },
   { model: "claude-sonnet-5-5", provider: "Anthropic", runs: 15, done: 13, low: 0.621, high: 0.963, cost: 0.02378, failures: "2 length-limit overruns", note: "" },

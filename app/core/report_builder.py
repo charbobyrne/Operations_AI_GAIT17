@@ -635,6 +635,7 @@ def build_final_report(
                     if evidence.exclusions_confirmed
                     else ""
                 )
+                + (f" {evidence.column_review_note}" if evidence.column_review_note else "")
             ),
             evidence=[_ref("evidence", "row_count_valid", "Valid-row count.")],
         ),

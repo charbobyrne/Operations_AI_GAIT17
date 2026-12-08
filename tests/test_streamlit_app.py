@@ -76,6 +76,10 @@ def test_cost_estimate_shown_before_running() -> None:
     assert app.session_state.pipeline_result is None
 
 
+def skip_box(app: AppTest):
+    return next(box for box in app.checkbox if box.label.startswith("Run without the AI column review"))
+
+
 def run_approval(app):
     return next(box for box in app.checkbox if box.label.startswith("I approve up to"))
 
@@ -100,6 +104,9 @@ def test_openai_run_requires_token_allowance_approval(monkeypatch) -> None:
         # Approving the tokens is not enough: the exclusions need their own confirmation.
         assert find_button(app, "Run analysis").disabled is True
         confirm_exclusions(app)
+        # AI 1 is the standard first step; without it, skipping must be chosen explicitly.
+        assert find_button(app, "Run analysis").disabled is True
+        skip_box(app).check().run()
         assert find_button(app, "Run analysis").disabled is False
 
         app.selectbox[1].select("minutes").run()
@@ -168,6 +175,64 @@ def test_column_review_needs_approval_and_applies_suggestions(monkeypatch) -> No
         app.number_input[0].set_value(12.0).run()
         assert app.session_state.input_sources["arrival_rate"] == "entered"
         assert set(app.session_state.input_notes) == {"resource_count"}
+    finally:
+        get_settings.cache_clear()
+
+
+def test_openai_run_starts_with_the_column_review_and_shares_its_call_limit(monkeypatch) -> None:
+    from app.core.ai_contracts import ColumnReviewV1
+    from app.core.config import get_settings
+    from app.core.models import AIUsageRecord
+    from app.orchestration import pipeline
+
+    real_run_pipeline = pipeline.run_pipeline
+    review_clients, run_calls = [], []
+
+    def fake_review(frame, client, note=""):
+        review_clients.append(client)
+        client.call_count += 1
+        client.usage_records.append(
+            AIUsageRecord(task="data_analyst", model="fake", input_tokens=900, output_tokens=200, total_tokens=1_100)
+        )
+        return ColumnReviewV1(duration_column="handle_seconds", duration_unit="seconds"), []
+
+    def fake_run(frame, column, unit, ai_client=None, inputs=None, exclusions_confirmed=False, column_review=None):
+        run_calls.append((ai_client, column_review))
+        # Offline analysis only: no model is called in this test.
+        return real_run_pipeline(
+            frame, column, unit, None, inputs, exclusions_confirmed, column_review
+        )
+
+    monkeypatch.setenv("OPENAI_API_KEY", "test-key-not-used")
+    monkeypatch.setattr(pipeline, "review_columns", fake_review)
+    monkeypatch.setattr(pipeline, "run_pipeline", fake_run)
+    monkeypatch.setattr(pipeline, "record_column_review_usage", lambda *args, **kwargs: None)
+    monkeypatch.setattr(pipeline, "record_pipeline_usage", lambda *args, **kwargs: None)
+    get_settings.cache_clear()
+    try:
+        app = AppTest.from_file(APP_PATH, default_timeout=10).run()
+        find_button(app, "Analysis workspace").click().run()
+        find_button(app, "Start workspace").click().run()
+        app.selectbox[2].select("OpenAI").run()
+        assert any("Step 1 · AI column review" in e.label for e in app.expander)
+
+        next(box for box in app.checkbox if "column review" in box.label).check().run()
+        find_button(app, "Review columns with AI").click().run()
+        # After the review, the skip box is gone; the run needs the exclusions and the tokens.
+        assert not any(box.label.startswith("Run without") for box in app.checkbox)
+        confirm_exclusions(app)
+        run_approval(app).check().run()
+        find_button(app, "Run analysis").click().run()
+
+        assert not app.exception
+        assert len(run_calls) == 1
+        client, review = run_calls[0]
+        assert client is review_clients[0] and client.call_count == 1
+        assert review.duration_column == "handle_seconds"
+        summary = app.session_state.pipeline_result.final_report.data_quality.summary
+        assert "AI 1 suggested the duration column 'handle_seconds' in seconds; the user reviewed and kept it." in summary
+        # The review belonged to that run: the next run starts again at step 1.
+        assert app.session_state.column_review is None and app.session_state.run_client is None
     finally:
         get_settings.cache_clear()
 

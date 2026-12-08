@@ -2,7 +2,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field
 
-from app.core.ai_contracts import CriticReviewV1
+from app.core.ai_contracts import ColumnReviewV1, CriticReviewV1
 from app.core.report_models import EvidenceStrength, FinalReportV1
 from app.core.stage_models import AnalystReportV1, InterpreterReportV1
 
@@ -134,6 +134,8 @@ class EvidencePackage(BaseModel):
     # True when the user confirmed the unit and the exclusions before the run (the proposal's
     # "after user approval"); the app's Run button requires it.
     exclusions_confirmed: bool = False
+    # What AI 1 suggested and what the user confirmed, when the column review ran before the run.
+    column_review_note: str | None = Field(default=None, max_length=400)
     peak_offered_utilization: float | None = None
     simulation_inputs: list[SimulationInputSpec] = Field(default_factory=list, max_length=2)
 
@@ -166,6 +168,8 @@ class PipelineResult(BaseModel):
     ai_enabled: bool = False
     usage: list[AIUsageRecord] = Field(default_factory=list)
     critic_review: CriticReviewV1 | None = None
+    # AI 1's column review, when it ran before this run (the proposal's standard OpenAI flow).
+    column_review: ColumnReviewV1 | None = None
     # Why AI text was withheld and replaced by the computed explanation, if it was.
     ai_fallback: str | None = None
 
