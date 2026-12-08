@@ -41,6 +41,17 @@ def missing_operational_inputs(inputs: OperationalInputs) -> list[str]:
     return missing
 
 
+def example_inputs(inputs: OperationalInputs) -> list[str]:
+    """The inputs that hold Quick fill example values, which never describe the user's process."""
+
+    examples = []
+    if inputs.arrival_rate_per_hour is not None and inputs.arrival_rate_source == "example":
+        examples.append("an arrival rate")
+    if inputs.resource_count is not None and inputs.resource_count_source == "example":
+        examples.append("a resource count")
+    return examples
+
+
 def offered_utilization(mean_duration: float, unit: str, inputs: OperationalInputs) -> float | None:
     """Arrival rate x mean service time / resources, or None when an input is missing."""
 
@@ -119,6 +130,12 @@ def readiness_blockers(evidence: EvidencePackage) -> list[str]:
             f"a service-time distribution that fits the data (the leading candidate, "
             f"{evidence.distribution_fits[0].label}, fails the goodness-of-fit check; the data "
             "may mix more than one process)"
+        )
+    examples = example_inputs(evidence.operational_inputs)
+    if examples:
+        blockers.append(
+            f"{' and '.join(examples)} for this process (the current "
+            f"{'value is a Quick fill example' if len(examples) == 1 else 'values are Quick fill examples'})"
         )
     if evidence.excluded_percent > MAX_READY_EXCLUDED_PERCENT:
         blockers.append(

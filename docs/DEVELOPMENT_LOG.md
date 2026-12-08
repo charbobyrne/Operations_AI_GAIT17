@@ -1,5 +1,22 @@
 # Operations AI development log
 
+## 2026-12-07 - Quick fill example inputs block the ready status
+
+### Summary
+
+- The team decided item I from the live checks: example inputs cannot give a ready status.
+- `readiness_blockers` adds a missing-information item naming each input that still holds a Quick fill example. The rest of the analysis is unchanged.
+- The Quick fill help text explains that example values keep the report at needs information.
+- The scenario README's 60/5 column is updated to match.
+
+### Validation
+
+- `python -m pytest` (185 passed; 5 new cases for example, mixed, entered and derived sources) and `python -m ruff check .`. No API calls.
+
+### Next work
+
+- None required.
+
 ## 2026-12-07 - Tighter Critic repeat check
 
 ### Summary

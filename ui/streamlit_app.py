@@ -706,7 +706,10 @@ with st.expander("Analysis setup", expanded=st.session_state.pipeline_result is 
         [CHOOSE_PRESET, *INPUT_PRESETS],
         key="input_preset",
         on_change=apply_input_preset,
-        help="Fills both fields with example values. You can still edit them afterwards.",
+        help=(
+            "Fills both fields with example values for testing. A report built on example "
+            "values stays at needs information; type your own values to reach ready."
+        ),
     )
     arrival_rate = rate_column.number_input(
         "Arrival rate (per hour, optional)",

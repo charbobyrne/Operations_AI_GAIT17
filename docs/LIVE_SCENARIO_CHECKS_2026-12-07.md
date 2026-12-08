@@ -163,3 +163,7 @@ I (Quick fill and ready status) is still open for a team decision.
 - "very" and "true" are ignored as filler.
 
 Both clinic cautions now count as repeats (word overlap of 0.80 and 0.88, against a 0.6 threshold). New points, such as the outliers, entry errors, or shift differences, still score 0 to 0.33 and are kept. This was checked in a test with the live wording; there was no new API call.
+
+## Decision on item I: example inputs block ready
+
+Quick fill example values never describe the user's process, so they now block the ready status. The run adds a missing-information item, for example: "an arrival rate and a resource count for this process (the current values are Quick fill examples)". The statistics, fits, utilization, AI explanation and overload warning all still run. Typed values and values derived from the file can still reach ready. Typing in a field after Quick fill makes that value the user's own, so only the remaining example value (if any) blocks. The Quick fill help text says so.

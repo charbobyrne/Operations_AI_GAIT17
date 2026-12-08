@@ -169,3 +169,56 @@ def test_negative_lower_fence_is_not_shown() -> None:
 
     fact = next(f for f in result.evidence.known_facts if "box-plot fences" in f)
     assert "fences (above " in fact and "below" not in fact
+
+
+@pytest.mark.parametrize(
+    ("rate_source", "resource_source", "expected"),
+    [
+        (
+            "example",
+            "example",
+            ("an arrival rate and a resource count for this process (the current values are "
+            "Quick fill examples)"),
+        ),
+        (
+            "example",
+            "entered",
+            "an arrival rate for this process (the current value is a Quick fill example)",
+        ),
+        (
+            "derived",
+            "example",
+            "a resource count for this process (the current value is a Quick fill example)",
+        ),
+    ],
+)
+def test_quick_fill_example_inputs_are_never_ready(
+    rate_source: str, resource_source: str, expected: str
+) -> None:
+    inputs = OperationalInputs(
+        arrival_rate_per_hour=6,
+        resource_count=2,
+        arrival_rate_source=rate_source,
+        resource_count_source=resource_source,
+    )
+
+    run_status, missing, result = status(pd.DataFrame({"d": RNG.gamma(4, 2, 200)}), inputs=inputs)
+
+    assert run_status == RunStatus.NEEDS_MORE_INFORMATION
+    assert missing == [expected]
+    assert result.evidence.offered_utilization is not None  # the analysis still runs
+
+
+@pytest.mark.parametrize("source", ["entered", "derived"])
+def test_entered_or_derived_inputs_can_be_ready(source: str) -> None:
+    inputs = OperationalInputs(
+        arrival_rate_per_hour=6,
+        resource_count=2,
+        arrival_rate_source=source,
+        resource_count_source=source,
+    )
+
+    run_status, missing, _ = status(pd.DataFrame({"d": RNG.gamma(4, 2, 200)}), inputs=inputs)
+
+    assert run_status == RunStatus.READY_FOR_SIMULATION_INPUT
+    assert missing == []

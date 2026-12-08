@@ -1,5 +1,16 @@
 # Operations AI assisted development log
 
+## 2026-12-07 - Example inputs block ready
+
+- **Assistant or tool:** Claude Code (Claude Opus 5.5) development agent.
+- **Objective:** Apply the developer's decision that Quick fill example inputs cannot give a ready status.
+- **AI contribution:** Recommended blocking over labeling, then implemented the readiness rule, the help text and the tests, and updated the docs.
+- **Decisions influenced:** The rule is per input (singular or plural wording), so typing over one example value leaves only the other blocking. Derived inputs are unaffected.
+- **Files affected:** `app/analysis/operations.py`, `ui/streamlit_app.py`, `tests/test_readiness.py`, the scenario README, the checks doc, and both logs.
+- **Verification:** 185 automated tests and Ruff, with offline clients only.
+- **Product OpenAI API usage:** None.
+- **Human follow-up:** None required.
+
 ## 2026-12-07 - Tighter Critic repeat check
 
 - **Assistant or tool:** Claude Code (Claude Opus 5.5) development agent.

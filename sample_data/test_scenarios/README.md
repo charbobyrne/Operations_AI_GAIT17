@@ -29,18 +29,18 @@ The default column is the one the app selects on upload. It now prefers a column
 
 ## Offline results (2026-12-07, after the fixes)
 
-"Derived" means the inputs computed from the timestamp and resource columns, as the column review's **Apply suggestions** does. "60/5" is the Quick fill example.
+"Derived" means the inputs computed from the timestamp and resource columns, as the column review's **Apply suggestions** does. "60/5" is the Quick fill example. Quick fill values never describe a real process, so every 60/5 run is now "needs info" as well; the column shows what else the run found.
 
 | File | No inputs | Derived inputs | 60/5 |
 |---|---|---|---|
 | ER triage | needs info · Gamma (moderate) · mean 43.8 min | 5.4/h, 8 nurses → 49.7% · **ready** | 875.5% → needs info (unit check) |
-| Machine cycles | needs info · Weibull (moderate) · 12 non-positive | 278.3/h, 4 stations → 86.9% · **ready** | 15.0% · ready |
+| Machine cycles | needs info · Weibull (moderate) · 12 non-positive | 278.3/h, 4 stations → 86.9% · **ready** | 15.0% · needs info: example inputs |
 | Loan reviews | needs info: under 30 rows | 141.9%, overload warning · still needs info | 7,739% → needs info |
 | IT tickets | needs info: 27.5% excluded (28 blank, 41 text, 28 non-positive, 13 infinite) | 151.8%, overload warning · still needs info | 1,864.8% → needs info |
 | Warehouse picks | needs info · Lognormal (**weak**: fails the KS check) | 19.8% · **needs info**: no candidate fits | 30.2% · needs info: no candidate fits |
 | Clinic (ms as seconds) | needs info: **mean of 11.4 days questioned** | needs info (both unit checks) | needs info (both unit checks) |
-| Drive-thru | needs info · Gamma (weak; Weibull within 4 AIC) | 111.2% · ready, **with overload warning** | 49.1% · ready |
-| Semicolon export | needs info · mean 10.4 min · Weibull (weak) | — | ready (207%, with overload warning) |
+| Drive-thru | needs info · Gamma (weak; Weibull within 4 AIC) | 111.2% · ready, **with overload warning** | 49.1% · needs info: example inputs |
+| Semicolon export | needs info · mean 10.4 min · Weibull (weak) | — | 207%, overload warning · needs info: example inputs |
 
 ## Problems found and fixed
 
