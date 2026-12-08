@@ -47,7 +47,13 @@ The first time Streamlit starts, it may ask for an email address. Leave it blank
 
 2. **Start the workspace.** Confirm that the sample dataset and model show **Ready**, then click **Start workspace**. A missing API key does not block Offline mode, and this step does not spend API credits.
 
-3. **Run an analysis.** Use the included call-center sample or upload your own CSV. Select a numeric duration column, choose **Offline** or **OpenAI**, and click **Run analysis**. Offline mode is the safe default. OpenAI mode starts with step 1, the AI column review (AI 1): approve it, check its suggestions and the setup, then run the Interpreter (AI 2) and the Critic (AI 3). The three calls share one client and its limit of three calls per run. A run without the column review must be chosen explicitly. See [docs/AI_STAGES.md](docs/AI_STAGES.md).
+3. **Run an analysis.** Use the included call-center sample or upload your own CSV.
+   - **Choose the setup.** Select the duration column, its unit, and **Offline** or **OpenAI**. Offline mode is the safe default and spends no credits.
+   - **Optional simulation inputs.** Enter an arrival rate and a number of resources, or use **Quick fill**. A report is "ready for simulation input" only with both.
+   - **OpenAI mode starts with step 1, the AI column review (AI 1).** Tick the approval and click **Review columns with AI**. Then open the step, read the suggestions and questions, and click **Apply suggestions** to fill the duration column, unit, arrival rate, and resource count. Running without the review needs the box **Run without the AI column review**.
+   - **Confirm and run.** Tick the box that confirms the unit and the rows to exclude. In OpenAI mode, also approve the token allowance. Then click **Run analysis**. In OpenAI mode the Interpreter (AI 2) and the Critic (AI 3) run on the same client as AI 1, so the run never makes more than three calls.
+
+   See [docs/AI_STAGES.md](docs/AI_STAGES.md).
 
 4. **Explore the cards.** Charts and key findings are always visible on the cards. Hover over a card for **1 second** to preview the full category in a translucent overlay over your current screen. Moving away immediately dismisses the preview or cancels the wait; each new hover starts a fresh one-second wait. Keyboard focus previews immediately. Click or press Enter to open the same category immediately as an opaque, scrollable view with interactive charts. **Close category** returns to the cards. Open **Analysis setup** to choose data for a new run.
 
@@ -61,7 +67,7 @@ The first time Streamlit starts, it may ask for an email address. Leave it blank
 
 Below the run controls, the workspace estimates what an OpenAI run on the selected data would cost. It shows the expected cost and the maximum the safety limits allow. Estimating does not call any model. The AI stages receive only the computed summary, not the raw rows, so cost barely changes with file size.
 
-Prices come from `OPENAI_PRICE_INPUT_PER_MILLION` and `OPENAI_PRICE_OUTPUT_PER_MILLION` in `.env`. Check them against OpenAI's current pricing for your models. Each live run saves its token counts to the untracked `output/usage_history.jsonl`, and later estimates are calibrated from those runs.
+The default model is `gpt-6.2-sol`. A run with the column review costs about $0.023. Prices come from `OPENAI_PRICE_INPUT_PER_MILLION` and `OPENAI_PRICE_OUTPUT_PER_MILLION` in `.env` (defaults $2.00 and $10.00). Check them against OpenAI's current pricing for your models. Each live run saves its token counts to the untracked `output/usage_history.jsonl`, and later estimates are calibrated from those runs.
 
 ## Check your work
 
@@ -69,6 +75,20 @@ Prices come from `OPENAI_PRICE_INPUT_PER_MILLION` and `OPENAI_PRICE_OUTPUT_PER_M
 python -m pytest
 python -m ruff check .
 ```
+
+## Command-line runs
+
+Each live run is one bounded run, started by hand.
+
+- `python scripts/run_e2e_demo.py --offline`: the whole pipeline on the sample.
+  - Without `--offline` it makes one live run, so keep `--offline` unless you mean to spend credits.
+  - `--confirm-exclusions` confirms the unit and the excluded rows.
+  - `--column-review` (live only) runs AI 1 first.
+- `python scripts/run_evaluation_case.py --case clean_lognormal`: one evaluation case, with its score. Add `--live` for one paid run.
+- `python scripts/summarize_model_comparison.py`: rescores the saved T1 model comparison offline.
+- `python scripts/check_workspace_browser.py`: browser check of the Offline flow. It needs Selenium, Chrome, and the app on port 8501, and it refreshes `docs/screenshots`.
+
+`ANTHROPIC_API_KEY` in `.env` is optional. Only the T1 model comparison uses it.
 
 ## Optional local report chatbot
 

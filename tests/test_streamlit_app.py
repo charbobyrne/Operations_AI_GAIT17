@@ -231,6 +231,8 @@ def test_openai_run_starts_with_the_column_review_and_shares_its_call_limit(monk
         assert review.duration_column == "handle_seconds"
         summary = app.session_state.pipeline_result.final_report.data_quality.summary
         assert "AI 1 suggested the duration column 'handle_seconds' in seconds; the user reviewed and kept it." in summary
+        # The page shows it too, not only the JSON download.
+        assert any(summary == caption.value for caption in app.caption)
         # The review belonged to that run: the next run starts again at step 1.
         assert app.session_state.column_review is None and app.session_state.run_client is None
     finally:

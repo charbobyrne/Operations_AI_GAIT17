@@ -1132,6 +1132,7 @@ with st.container(key="detail_simulation", border=True):
 
 with st.container(key="detail_quality", border=True):
     section_header("quality", "Data quality")
+    st.caption(report.data_quality.summary)
     st.markdown("#### Validation outcome")
     render_data_quality_chart(evidence)
     stat_left, stat_right = st.columns([1.25, 1])

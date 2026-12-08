@@ -36,6 +36,14 @@ def main() -> None:
         driver.get(sys.argv[1] if len(sys.argv) > 1 else "http://localhost:8501")
         click("Open workspace")
         click("Start workspace")
+        # The run is blocked until the user confirms the unit and the excluded rows.
+        confirm = wait.until(lambda d: next(
+            (label for label in d.find_elements(By.CSS_SELECTOR, "label")
+             if label.text.startswith("I confirm the unit")), None
+        ))
+        driver.execute_script("arguments[0].scrollIntoView({block:'center'});", confirm)
+        confirm.click()
+        time.sleep(1)
         click("Run analysis")
         card = wait.until(lambda d: d.find_element(By.CSS_SELECTOR, ".st-key-preview_distribution"))
         driver.execute_script("arguments[0].scrollIntoView({block:'center'});", card)

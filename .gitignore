@@ -21,3 +21,4 @@ output/*.json
 output/*.jsonl
 output/t1/
 output/eval_sol/
+output/v1/

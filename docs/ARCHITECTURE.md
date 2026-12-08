@@ -4,7 +4,9 @@
 
 - `app/data`: file parsing and column discovery only.
 - `app/analysis`: deterministic calculations. It must not import `app/ai`.
-- `app/ai`: provider adapters, prompts, and structured AI stages.
+- `app/ai`: provider adapters, prompts, and structured AI stages. `catalog.py` lists the models
+  compared in T1 with their prices and reasoning settings; the app uses OpenAI (`client.py`,
+  default `gpt-6.2-sol`), and `anthropic_client.py` exists only for that comparison.
 - `app/orchestration`: coordinates data, analysis, and AI stages.
 - `app/api`: stable HTTP entry points for future clients.
 - `app/chat`: bounded local-model chat and deterministic citation validation over completed reports.
@@ -66,7 +68,8 @@ The current completion status and owner assignments are tracked in
 [CHECKPOINT_2026-12-03.md](CHECKPOINT_2026-12-03.md).
 
 1. Extend the shared `evaluation/` cases as agents change (initial set added 2026-12-04).
-2. Add repeatable quality, latency, token, and cost comparisons for supported models.
+2. Repeat the T1 model comparison (`scripts/summarize_model_comparison.py`) before changing the
+   default model.
 3. Keep `app/core/grounding.py` rules reviewed by a non-owner (added 2026-12-04).
 4. Add persistence for user confirmations and grounded follow-up questions.
 5. Evaluate whether the optional FastAPI boundary is needed for deployment.

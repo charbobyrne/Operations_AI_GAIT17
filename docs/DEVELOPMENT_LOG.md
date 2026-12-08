@@ -1,5 +1,51 @@
 # Operations AI development log
 
+## 2026-12-07 - V3 docs current
+
+### Changed
+
+- README: the run steps now match the final UI (unit and exclusion confirmation, optional
+  simulation inputs and Quick fill, the AI 1 approval and **Apply suggestions**, the token
+  approval); the default model and its cost; a command-line section for the scripts; the optional
+  `ANTHROPIC_API_KEY`.
+- `docs/AI_STAGES.md`: cost table for gpt-6.2-sol with the V1 measured run.
+- `docs/ARCHITECTURE.md`: the model catalog and the Anthropic adapter (T1 only); the model
+  comparison milestone points to the T1 script.
+- `scripts/check_workspace_browser.py` confirms the exclusions before running, as the UI now
+  requires; it passed and refreshed screenshots 05-08. Removed screenshots 01-04, from the
+  November UI and referenced nowhere.
+
+### Validation
+
+- `python -m pytest`: 291 passed. `python -m ruff check .`: clean. Browser check passed (offline).
+
+### Next work
+
+- V2 (fresh-clone rehearsal), then the course deliverables.
+
+## 2026-12-07 - V1 full regression
+
+### Results
+
+- Full regression on the final code and gpt-6.2-sol, recorded in
+  `docs/V1_REGRESSION_2026-12-07.md`: tests, ruff, the evaluation set, and 13 scenarios offline and
+  live with the column review (13 of 13 pass, status and statistics identical to offline, three
+  calls each, ~$0.27), plus one browser walkthrough of the OpenAI flow (~$0.023).
+
+### Fixed
+
+- The Data quality view now shows the report's data-quality summary, which carries the AI 1
+  review note. Before, the note reached only the JSON download, although the review panel says
+  the report records it. The P3 UI test now checks the page shows it.
+
+### Validation
+
+- `python -m pytest`: 291 passed. `python -m ruff check .`: clean.
+
+### Next work
+
+- V3 (docs current), then V2 (fresh-clone rehearsal) when the team schedules it.
+
 ## 2026-12-07 - Evaluation set and P4 rerun on gpt-6.2-sol
 
 ### Added

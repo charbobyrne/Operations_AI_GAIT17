@@ -1,5 +1,35 @@
 # Operations AI assisted development log
 
+## 2026-12-07 - V3 docs current
+
+- **Assistant or tool:** Claude Code (Claude Opus 5.5) development agent.
+- **Objective:** Make the README, architecture and stage docs, and screenshots match the final code.
+- **AI contribution:** compared each doc with the code and UI, rewrote the run steps and cost
+  sections, fixed the browser-check script for the exclusion confirmation, regenerated screenshots.
+- **Decisions influenced:** stale unreferenced screenshots removed rather than kept.
+- **Files affected:** `README.md`, `docs/AI_STAGES.md`, `docs/ARCHITECTURE.md`,
+  `scripts/check_workspace_browser.py`, `docs/screenshots/`, both logs.
+- **Verification:** offline tests, ruff, the Selenium browser check in Offline mode; script flags
+  checked against their parsers.
+- **Product API usage:** No product API credits were used for V3.
+- **Human follow-up:** none.
+
+## 2026-12-07 - V1 full regression
+
+- **Assistant or tool:** Claude Code (Claude Opus 5.5) development agent.
+- **Objective:** Run the freeze regression end to end on the final code and default model.
+- **AI contribution:** ran the offline checks, the 13 scenarios offline and live one per command,
+  compared live with offline, walked the OpenAI flow in the browser, found and fixed one UI gap
+  (AI 1 note not shown on the page), wrote the V1 record.
+- **Decisions influenced:** the data-quality summary is shown in the Data quality view; no change
+  to any AI stage or limit.
+- **Files affected:** `ui/streamlit_app.py`, `tests/test_streamlit_app.py`,
+  `docs/V1_REGRESSION_2026-12-07.md`, `.gitignore` (`output/v1/`), both logs.
+- **Verification:** 291 offline tests, ruff, scorecard on every saved live report, the browser run.
+- **Product API usage:** Yes, on gpt-6.2-sol: 13 scenario runs (~$0.27) and 1 UI run (~$0.023),
+  three calls each, no retries. Each run was started by hand.
+- **Human follow-up:** none.
+
 ## 2026-12-07 - Evaluation set and P4 on gpt-6.2-sol
 
 - **Assistant or tool:** Claude Code (Claude Opus 5.5) development agent.

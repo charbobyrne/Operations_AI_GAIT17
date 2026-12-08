@@ -51,10 +51,17 @@ the cost estimate.
 or list in it has no limit. The OpenAI API may not enforce every length limit, so the fallback
 covers a reply that is cut off anyway.
 
-## Cost on the call-center sample (estimated before calibration)
+## Model and cost
+
+The default model for every stage is `gpt-6.2-sol` (reasoning effort "low"), chosen in the T1
+comparison ([T1_MODEL_COMPARISON_2026-12-07.md](T1_MODEL_COMPARISON_2026-12-07.md)). On the
+call-center sample at $2.00 / $10.00 per million tokens:
 
 | Configuration | Calls | Expected | At most |
 | --- | --- | --- | --- |
-| Interpreter and Critic | 2 | ~$0.0025 | ~$0.008 |
-| Plus the column review | 3 | ~$0.0037 | ~$0.013 |
-| Former design | 3 | ~$0.007 (measured) | ~$0.015 |
+| Interpreter and Critic | 2 | ~$0.016 | ~$0.046 |
+| Plus the column review | 3 | ~$0.023 | ~$0.070 |
+| Measured in the UI (V1, 2026-12-07) | 3 | $0.023 (8,499 tokens) | |
+
+The former default, gpt-4.1-mini, cost about $0.004 for the same three calls; it shuts down on
+2027-01-14.
