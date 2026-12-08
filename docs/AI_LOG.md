@@ -1,5 +1,27 @@
 # Operations AI assisted development log
 
+## 2026-12-07 - Fixes for the test-scenario problems
+
+- **Assistant or tool:** Claude Code (Claude Opus 5.5) development agent.
+- **Objective:** Fix the five problems the new test scenarios exposed.
+- **AI contribution:** Implemented delimiter detection, KS-based weak fit support, the default duration column and unit, the overload warning, and the long-duration unit check, with tests. Re-ran the scenarios Offline and updated their README.
+- **Decisions influenced:** Overload keeps the ready status and adds a warning, because simulating an overloaded system is valid. The unit check covers seconds and minutes, not hours. All rules stay in deterministic code.
+- **Files affected:** `app/data/csv_loader.py`, `app/analysis/distributions.py`, `app/analysis/operations.py`, `app/core/report_builder.py`, `app/ai/stages.py`, `ui/streamlit_app.py`, `scripts/build_test_scenarios.py`, the scenario README, tests, and both logs.
+- **Verification:** 159 automated tests and Ruff with fake clients only; Offline scenario runs.
+- **Product OpenAI API usage:** None.
+- **Human follow-up:** Optional OpenAI runs on four scenarios.
+
+## 2026-12-07 - Manual test scenarios
+
+- **Assistant or tool:** Claude Code (Claude Opus 5.5) development agent.
+- **Objective:** Provide test data unlike the call-center sample, to find problems before larger changes.
+- **AI contribution:** Designed and generated eight synthetic scenarios, ran each Offline, and documented the results and five problems found.
+- **Decisions influenced:** Scenarios are seeded and regenerable. The problems are recorded for the developer to prioritize, not fixed in the same change.
+- **Files affected:** `scripts/build_test_scenarios.py`, `sample_data/test_scenarios/` (eight CSVs and a README), and both logs.
+- **Verification:** Offline runs of every scenario; pytest and Ruff.
+- **Product OpenAI API usage:** None.
+- **Human follow-up:** Choose which problems to fix; optional OpenAI runs on the suggested scenarios.
+
 ## 2026-12-07 - Open bug fixes: negation and column-review usage
 
 - **Assistant or tool:** Claude Code (Claude Opus 5.5) development agent.

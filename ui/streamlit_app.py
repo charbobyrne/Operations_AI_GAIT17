@@ -19,7 +19,13 @@ from app.chat.models import ChatMessage
 from app.chat.service import ReportChatService
 from app.core.config import get_settings
 from app.core.models import OperationalInputs
-from app.data.csv_loader import CSVValidationError, candidate_numeric_columns, load_csv
+from app.data.csv_loader import (
+    CSVValidationError,
+    candidate_numeric_columns,
+    default_duration_column,
+    load_csv,
+    unit_from_name,
+)
 from app.orchestration.pipeline import (
     estimate_column_review,
     estimate_pipeline_cost,
@@ -636,9 +642,15 @@ with st.expander("Analysis setup", expanded=st.session_state.pipeline_result is 
         st.stop()
 
     if st.session_state.get("duration_column") not in candidates:
+        # A new file: start from the column that looks like a duration, never an ID column.
         st.session_state.duration_column = (
-            "handle_seconds" if "handle_seconds" in candidates else candidates[0]
+            "handle_seconds"
+            if "handle_seconds" in candidates
+            else default_duration_column(data, candidates)
         )
+        named_unit = unit_from_name(st.session_state.duration_column)
+        if named_unit in UNITS:
+            st.session_state.duration_unit = named_unit
     control_left, control_middle, control_right = st.columns([2, 1, 1])
     column = control_left.selectbox("Duration column", candidates, key="duration_column")
     unit = control_middle.selectbox("Unit", UNITS, key="duration_unit")

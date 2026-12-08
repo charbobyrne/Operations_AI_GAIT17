@@ -49,3 +49,27 @@ def test_leading_fit_support_is_never_strong() -> None:
     assert assess_leading_fit([fit("Gamma", 0), fit("Weibull", 30)], 20)[0] == EvidenceStrength.WEAK
     assert assess_leading_fit([fit("Gamma", 0), fit("Weibull", 1.5)], 500)[0] == EvidenceStrength.WEAK
     assert assess_leading_fit([fit("Gamma", 0), fit("Weibull", 30)], 500)[0] == EvidenceStrength.MODERATE
+
+
+def test_leader_that_fails_the_ks_check_has_weak_support() -> None:
+    # Two processes mixed: single-item picks near 42 s and multi-item picks near 190 s.
+    rng = np.random.default_rng(3)
+    values = np.concatenate([rng.normal(42, 8, 330), rng.normal(190, 30, 170)]).clip(min=12)
+    frame = pd.DataFrame({"duration": values})
+    evidence = analyze_duration_column(frame, "duration", "seconds")
+
+    updated, _ = build_distribution_analysis(frame, "duration", evidence)
+
+    assert updated.distribution_fits[0].ks_pvalue < 0.01
+    assert updated.leading_fit_support.value == "weak"
+    assert "Kolmogorov-Smirnov" in updated.leading_fit_support_reason
+
+
+def test_leader_that_passes_the_ks_check_keeps_moderate_support() -> None:
+    values = np.random.default_rng(17).lognormal(mean=4.5, sigma=0.45, size=400)
+    frame = pd.DataFrame({"duration": values})
+    evidence = analyze_duration_column(frame, "duration", "seconds")
+
+    updated, _ = build_distribution_analysis(frame, "duration", evidence)
+
+    assert updated.leading_fit_support.value == "moderate"

@@ -13,6 +13,10 @@ from app.core.models import EvidencePackage, OperationalInputs
 UNITS_PER_HOUR = {"seconds": 3600.0, "minutes": 60.0, "hours": 1.0}
 MAX_READY_EXCLUDED_PERCENT = 20.0
 IMPLAUSIBLE_UTILIZATION = 3.0
+# A mean above a week, in a column read as seconds or minutes, usually means the unit is wrong
+# (for example milliseconds read as seconds). Hours are not checked; multi-day work is normal.
+SHORT_UNITS = ("seconds", "minutes")
+IMPLAUSIBLE_MEAN_HOURS = 7 * 24.0
 
 
 def format_percent(value: float) -> str:
@@ -91,6 +95,20 @@ def readiness_blockers(evidence: EvidencePackage) -> list[str]:
     if evidence.excluded_percent > MAX_READY_EXCLUDED_PERCENT:
         blockers.append(
             f"a review of the {evidence.excluded_percent:g}% of rows excluded by validation"
+        )
+    mean_hours = (
+        evidence.statistics.mean / UNITS_PER_HOUR[evidence.unit]
+        if evidence.unit in UNITS_PER_HOUR
+        else None
+    )
+    if (
+        evidence.unit in SHORT_UNITS
+        and mean_hours is not None
+        and mean_hours > IMPLAUSIBLE_MEAN_HOURS
+    ):
+        blockers.append(
+            f"confirmation of the duration unit (a mean of {mean_hours / 24:,.1f} days is "
+            f"implausibly long for durations recorded in {evidence.unit})"
         )
     utilization = evidence.offered_utilization
     if utilization is not None and utilization > IMPLAUSIBLE_UTILIZATION:

@@ -74,3 +74,34 @@ def test_outliers_are_counted_in_evidence_and_observations() -> None:
 def test_small_utilization_is_never_shown_as_zero() -> None:
     assert format_percent(0.00001) == "<0.1%"
     assert format_percent(0.725) == "72.5%"
+
+
+def test_week_long_mean_in_seconds_needs_unit_confirmation_even_without_inputs() -> None:
+    # Clinic visits stored in milliseconds but read as seconds: about 11 days per visit.
+    frame = pd.DataFrame({"d": RNG.lognormal(np.log(900_000), 0.35, 200)})
+
+    run_status, missing, _ = status(frame, inputs=OperationalInputs(), unit="seconds")
+
+    assert run_status == RunStatus.NEEDS_MORE_INFORMATION
+    assert any("implausibly long for durations recorded in seconds" in item for item in missing)
+
+
+def test_long_durations_in_hours_are_not_questioned() -> None:
+    frame = pd.DataFrame({"d": RNG.lognormal(np.log(300), 0.3, 200)})
+
+    run_status, missing, _ = status(frame, inputs=OperationalInputs(arrival_rate_per_hour=1, resource_count=400), unit="hours")
+
+    assert not any("implausibly long" in item for item in missing)
+    assert run_status == RunStatus.READY_FOR_SIMULATION_INPUT
+
+
+@pytest.mark.parametrize(("rate", "overloaded"), [(15.0, True), (6.0, False)])
+def test_overload_caveat_is_shown_only_when_demand_exceeds_resources(rate: float, overloaded: bool) -> None:
+    from app.core.report_builder import OVERLOAD_CAVEAT
+
+    frame = pd.DataFrame({"d": RNG.gamma(4.0, 2.5, 200)})  # mean about 10 minutes
+
+    run_status, _, result = status(frame, inputs=OperationalInputs(arrival_rate_per_hour=rate, resource_count=2))
+
+    assert (OVERLOAD_CAVEAT in result.final_report.warnings) is overloaded
+    assert run_status == RunStatus.READY_FOR_SIMULATION_INPUT

@@ -69,7 +69,8 @@ CRITIC_INSTRUCTIONS = (
     "caveat. verdict: pass when there are no issues, revise when there are, and block only "
     "when the whole explanation is unsafe. Add a caution only for a caveat the report does "
     "not already carry: the report always states that the leading fit is a tested candidate, "
-    "not confirmation, and that supplied arrival rate and resources are not measured. "
+    "not confirmation, that supplied arrival rate and resources are not measured, and, when "
+    "offered utilization is at or above 100%, that demand exceeds the supplied resources. "
     + COMMON_RULES
     + " "
     + describe_limits(CriticReviewV1)

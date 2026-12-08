@@ -14,7 +14,7 @@ computed draft.
 
 import re
 
-from app.analysis.operations import format_percent
+from app.analysis.operations import IMPLAUSIBLE_UTILIZATION, format_percent
 from app.core.ai_contracts import (
     CriticReviewV1,
     DraftAction,
@@ -57,6 +57,24 @@ INPUTS_CAVEAT = (
     "Offered utilization uses the user-supplied arrival rate and resource count; neither is "
     "measured from the duration data."
 )
+OVERLOAD_CAVEAT = (
+    "Demand exceeds the supplied resources: offered utilization is at or above 100%, so arrivals "
+    "outpace service and a simulated queue would keep growing. Check the inputs, or simulate "
+    "this as an overloaded system."
+)
+
+
+def standing_caveats(evidence: EvidencePackage) -> list[str]:
+    """Code-written caveats the report always shows for the supplied inputs."""
+
+    utilization = evidence.offered_utilization
+    if utilization is None:
+        return []
+    if 1 <= utilization <= IMPLAUSIBLE_UTILIZATION:
+        return [INPUTS_CAVEAT, OVERLOAD_CAVEAT]
+    return [INPUTS_CAVEAT]
+
+
 CRITIC_CAUTION_PREFIXES = ("Critic caution: ", "Critic caution on ")
 # A Critic caution is dropped when most of its content words already appear in one caveat
 # the report states in code. Words are compared by their first six letters.
@@ -164,7 +182,7 @@ def build_analyst_report(evidence: EvidencePackage) -> AnalystReportV1:
                     f"Offered utilization is {format_percent(evidence.offered_utilization)} "
                     "with the supplied inputs."
                 ),
-                qualification=INPUTS_CAVEAT,
+                qualification=" ".join(standing_caveats(evidence))[:400],
                 evidence=[_ref("evidence", "offered_utilization", "Computed from supplied inputs.")],
             )
         )
@@ -432,7 +450,7 @@ def build_final_report(
     }
     fit = evidence.distribution_fits[0] if evidence.distribution_fits else None
     missing = list(evidence.missing_information)[:MAX_ITEMS]
-    standing = [INPUTS_CAVEAT] if evidence.offered_utilization is not None else []
+    standing = standing_caveats(evidence)
     shown_caveats = [*standing, _fit_qualification(evidence)]
     warnings = standing + [
         warning

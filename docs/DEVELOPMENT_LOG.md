@@ -1,5 +1,50 @@
 # Operations AI development log
 
+## 2026-12-07 - Five problems from the test scenarios fixed
+
+### Fixed
+
+- **Delimiters:** `load_csv` detects comma, semicolon, tab or pipe from the header and reads semicolon files with a decimal comma. Rows with more fields than the header are rejected instead of becoming row labels; the semicolon export previously offered the digits after the decimal comma as a "numeric" column.
+- **Fit support:** a leading candidate that fails the KS check (p < 0.01) is rated weak, with a reason saying no tested candidate describes the data well. The bimodal warehouse sample was "moderate" before.
+- **Default column and unit:** `default_duration_column` prefers a column named like a duration and skips identifiers, by name or as unique whole numbers in sequence. A duration name wins over the value check, so `duration_ms` is not mistaken for a serial number. `unit_from_name` sets the unit when the name states one. The call-center sample still opens on `handle_seconds`.
+- **Overload:** when offered utilization is between 100% and the 300% unit-check limit, the report shows a code-written warning that demand exceeds the supplied resources. It is also part of the utilization observation, and the Critic prompt names it, so repeated Critic cautions are dropped. The status is unchanged.
+- **Implausible durations:** a mean above seven days in seconds or minutes is a readiness blocker asking to confirm the unit, with or without inputs.
+
+### Validation
+
+- `python -m pytest` (159 passed; new tests for each fix) and `python -m ruff check .`. Every scenario was re-run Offline with the app's new default column and unit; results are in `sample_data/test_scenarios/README.md`. No API calls.
+
+### Next work
+
+- Optional OpenAI runs on the warehouse, drive-thru, IT and ER scenarios to check the wording.
+
+## 2026-12-07 - Manual test scenarios added
+
+### Added
+
+- `scripts/build_test_scenarios.py` generates eight synthetic CSVs in `sample_data/test_scenarios/` (seed 2026; project-owned; no real people). They cover:
+  - an emergency department (minutes) and a machining line (seconds, zero readings);
+  - small loan reviews (hours, 24 rows) and messy IT tickets (27.5% excluded, including text and `inf`);
+  - bimodal warehouse picks and clinic visits stored in milliseconds;
+  - an overloaded drive-thru and a European semicolon export.
+- The folder README lists each scenario, the Offline results with no, derived and preset inputs, and suggested OpenAI checks.
+
+### Problems found (not fixed yet)
+
+- A semicolon export with decimal commas loads as a bogus numeric column, the digits after the comma, and would be analyzed without warning.
+- A bimodal sample where every candidate fails its KS check is reported with "moderate" fit support, because support uses the AIC gap only.
+- The default duration column is the first numeric column, which is an ID or count in 5 of 7 scenarios.
+- Offered utilization between 100% and 300% is "ready" with no overload warning.
+- Implausibly large durations (milliseconds analyzed as seconds) are not flagged when no inputs are given.
+
+### Validation
+
+- Every scenario ran Offline through `load_csv` and `run_pipeline`. `python -m pytest` and `python -m ruff check .`. No API calls.
+
+### Next work
+
+- Decide which of the five problems to fix before larger changes.
+
 ## 2026-12-07 - Negation-aware wording checks; column-review usage recorded
 
 ### Fixed

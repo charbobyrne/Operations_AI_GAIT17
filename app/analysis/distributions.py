@@ -142,6 +142,9 @@ def _box_plot(values: np.ndarray) -> BoxPlotSummary:
 # estimated from the same sample cannot confirm a fit, so support is never rated "strong".
 MIN_FIT_SAMPLE = 30
 CLEAR_DELTA_AIC = 4.0
+# A leader that fails the KS check is a poor description of the data. With parameters estimated
+# from the same sample the KS p-value is too high, not too low, so a failure is meaningful.
+KS_REJECT_PVALUE = 0.01
 
 
 def assess_leading_fit(fits: list[DistributionFitResult], sample_size: int) -> tuple[EvidenceStrength, str]:
@@ -154,6 +157,13 @@ def assess_leading_fit(fits: list[DistributionFitResult], sample_size: int) -> t
         return (
             EvidenceStrength.WEAK,
             f"{leader.label} ranks first, but {sample_size} observations are too few for a reliable ranking.",
+        )
+    if leader.ks_pvalue < KS_REJECT_PVALUE:
+        return (
+            EvidenceStrength.WEAK,
+            (f"{leader.label} ranks first by AIC but fails the Kolmogorov-Smirnov check "
+            f"(p < {KS_REJECT_PVALUE:g}), so none of the tested candidates describes these "
+            "durations well. The data may mix more than one process."),
         )
     if len(fits) > 1 and fits[1].delta_aic < CLEAR_DELTA_AIC:
         return (
