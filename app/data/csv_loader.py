@@ -84,6 +84,7 @@ def _is_identifier(frame: pd.DataFrame, column: str) -> bool:
 
 
 UNIT_WORDS = {
+    "milliseconds": {"ms", "msec", "msecs", "millis", "millisecond", "milliseconds"},
     "seconds": {"s", "sec", "secs", "second", "seconds"},
     "minutes": {"min", "mins", "minute", "minutes"},
     "hours": {"h", "hr", "hrs", "hour", "hours"},

@@ -14,7 +14,8 @@ computed draft.
 
 import re
 
-from app.analysis.operations import IMPLAUSIBLE_UTILIZATION, format_percent
+from app.analysis.operations import IMPLAUSIBLE_UTILIZATION, UNIT_DOUBT_FACT, format_percent
+from app.analysis.statistics import format_number
 from app.core.ai_contracts import (
     CriticReviewV1,
     DraftAction,
@@ -62,8 +63,9 @@ EXAMPLE_INPUTS_CAVEAT = (
     "fill), not figures for this process."
 )
 DERIVED_INPUTS_CAVEAT = (
-    "Offered utilization uses an arrival rate and resource count estimated from the file's "
-    "timestamp and resource columns; neither is a measured service capacity."
+    "Offered utilization uses an arrival rate and resource count derived from the file's "
+    "timestamp and resource columns; neither is directly measured, so neither shows the true "
+    "service capacity."
 )
 # Used when the two values come from different places.
 RATE_ORIGIN = {
@@ -118,32 +120,40 @@ def standing_caveats(evidence: EvidencePackage, with_notes: bool = True) -> list
 
 
 CRITIC_CAUTION_PREFIXES = ("Critic caution: ", "Critic caution on ")
-# A Critic caution is dropped when most of its content words already appear in one caveat
-# the report states in code. Words are compared by their first six letters.
+# A Critic caution is dropped when most of its content words already appear in a caveat the
+# report states in code, or across all of them together (a caution often merges two caveats).
+# Words are compared by their first six letters.
 REPEAT_SHARE = 0.6
 MIN_REPEAT_WORDS = 3
 STEM_LENGTH = 6
 COMMON_WORDS = frozenset(
     {"also", "been", "data", "does", "from", "have", "into", "only", "than", "that", "their"}
-    | {"them", "these", "they", "this", "those", "were", "which", "with"}
+    | {"them", "these", "they", "this", "those", "true", "very", "were", "which", "with"}
 )
 
 
 def _content_words(text: str) -> set[str]:
-    return {
-        word[:STEM_LENGTH]
-        for word in re.findall(r"[a-z]+", text.lower())
-        if len(word) >= 4 and word not in COMMON_WORDS
-    }
+    words = set()
+    for word in re.findall(r"[a-z]+", text.lower()):
+        if len(word) < 4 or word in COMMON_WORDS:
+            continue
+        if len(word) > 4 and word.endswith("s") and not word.endswith("ss"):
+            word = word[:-1]  # "units" and "unit" are the same word
+        words.add(word[:STEM_LENGTH])
+    return words
 
 
 def repeats_caveat(caution: str, caveats: list[str]) -> bool:
-    """True when the caution restates one of the caveats the report already shows."""
+    """True when the caution restates caveats the report already shows, singly or together."""
 
     words = _content_words(caution.split(": ", 1)[-1])
-    if len(words) < MIN_REPEAT_WORDS:
+    if len(words) < MIN_REPEAT_WORDS or not caveats:
         return False
-    return any(len(words & _content_words(caveat)) >= REPEAT_SHARE * len(words) for caveat in caveats)
+    caveat_words = [_content_words(caveat) for caveat in caveats]
+    return any(
+        len(words & shown) >= REPEAT_SHARE * len(words)
+        for shown in [*caveat_words, set().union(*caveat_words)]
+    )
 
 
 def _ref(source: str, field_path: str, supports: str) -> EvidenceReference:
@@ -169,8 +179,9 @@ def build_analyst_report(evidence: EvidencePackage) -> AnalystReportV1:
             observation_id="duration_summary",
             category="descriptive",
             statement=(
-                f"Mean duration {stats.mean:.4g} {evidence.unit}, median {stats.median:.4g}, "
-                f"standard deviation {stats.standard_deviation:.4g}."
+                f"Mean duration {format_number(stats.mean)} {evidence.unit}, median "
+                f"{format_number(stats.median)}, standard deviation "
+                f"{format_number(stats.standard_deviation)}."
             ),
             evidence=[_ref("evidence", "statistics", "Computed duration statistics.")],
         ),
@@ -269,7 +280,7 @@ def build_analyst_report(evidence: EvidencePackage) -> AnalystReportV1:
 def computed_summary(evidence: EvidencePackage) -> str:
     """A plain summary written by code; used Offline and whenever AI text is withheld."""
 
-    parts = [f"The mean observed duration is {evidence.statistics.mean:.4g} {evidence.unit}."]
+    parts = [f"The mean observed duration is {format_number(evidence.statistics.mean)} {evidence.unit}."]
     if evidence.distribution_fits:
         parts.append(
             f"{evidence.distribution_fits[0].label} is the leading tested candidate, "
@@ -493,7 +504,9 @@ def build_final_report(
     fit = evidence.distribution_fits[0] if evidence.distribution_fits else None
     missing = list(evidence.missing_information)[:MAX_ITEMS]
     standing = standing_caveats(evidence)
-    shown_caveats = [*standing, _fit_qualification(evidence)]
+    shown_caveats = [*standing, _fit_qualification(evidence), *missing]
+    if UNIT_DOUBT_FACT in evidence.known_facts:
+        shown_caveats.append(UNIT_DOUBT_FACT)
     warnings = standing + [
         warning
         for warning in warnings

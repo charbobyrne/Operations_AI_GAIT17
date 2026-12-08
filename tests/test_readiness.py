@@ -117,3 +117,55 @@ def test_mixed_processes_that_fail_the_fit_check_are_not_ready() -> None:
     assert result.evidence.distribution_fits[0].ks_pvalue < 0.01
     assert run_status == RunStatus.NEEDS_MORE_INFORMATION
     assert any("fails the goodness-of-fit check" in item for item in missing)
+
+
+def test_small_sample_blocker_states_how_many_more_rows_are_needed() -> None:
+    _, missing, _ = status(pd.DataFrame({"d": RNG.gamma(4, 2, 24)}))
+
+    assert any("only 24 available; 6 more needed" in item for item in missing)
+
+
+def test_one_unit_error_gives_one_blocker_and_a_unit_doubt_fact() -> None:
+    from app.analysis.operations import UNIT_DOUBT_FACT
+
+    # Milliseconds read as seconds: both the mean and the utilization checks fire.
+    frame = pd.DataFrame({"d": RNG.lognormal(np.log(900_000), 0.35, 200)})
+
+    run_status, missing, result = status(
+        frame, inputs=OperationalInputs(arrival_rate_per_hour=8, resource_count=3), unit="seconds"
+    )
+
+    unit_items = [item for item in missing if "duration unit" in item]
+    assert len(unit_items) == 1
+    assert "implausibly long" in unit_items[0] and "implausibly high" in unit_items[0]
+    assert UNIT_DOUBT_FACT in result.evidence.known_facts
+    assert run_status == RunStatus.NEEDS_MORE_INFORMATION
+
+
+def test_milliseconds_are_a_supported_unit() -> None:
+    frame = pd.DataFrame({"d": RNG.lognormal(np.log(900_000), 0.35, 200)})  # about 15 minutes
+
+    run_status, missing, result = status(
+        frame, inputs=OperationalInputs(arrival_rate_per_hour=8, resource_count=3), unit="milliseconds"
+    )
+
+    assert 0.5 < result.evidence.offered_utilization < 1
+    assert missing == []
+    assert run_status == RunStatus.READY_FOR_SIMULATION_INPUT
+
+
+def test_large_percentages_and_statistics_are_readable() -> None:
+    from app.analysis.statistics import format_number
+
+    assert format_percent(773.476382) == "77,347.6%"
+    assert format_number(988035.64) == "988,036"
+    assert format_number(10.369) == "10.37"
+
+
+def test_negative_lower_fence_is_not_shown() -> None:
+    frame = pd.DataFrame({"d": list(RNG.exponential(5, 300)) + [200.0, 300.0]})
+
+    result = run_pipeline(frame, "d", "minutes")
+
+    fact = next(f for f in result.evidence.known_facts if "box-plot fences" in f)
+    assert "fences (above " in fact and "below" not in fact

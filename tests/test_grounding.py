@@ -200,6 +200,8 @@ def test_fit_overclaim_wording_adds_visible_warning(offline_result: PipelineResu
         "Handle time is lognormally distributed.",
         "Weibull closely fitted the observations.",
         "Although not confirmed, the data fits a lognormal distribution.",
+        "Durations average 10.4 minutes, with a Weibull distribution best fitting the data.",
+        "Weibull is the best-fit distribution.",
     ],
 )
 def test_goodness_of_fit_wording_is_an_overclaim(offline_result: PipelineResult, text: str) -> None:
@@ -225,6 +227,7 @@ def test_goodness_of_fit_wording_is_an_overclaim(offline_result: PipelineResult,
         "It isn't a strong fit.",
         "Lognormal is the leading tested candidate, not confirmed as the true distribution.",
         "It is not a confirmed distribution.",
+        "Ranking first does not make Weibull the best fit for the process.",
     ],
 )
 def test_negated_fit_wording_is_not_an_overclaim(offline_result: PipelineResult, text: str) -> None:

@@ -65,7 +65,7 @@ class ColumnReviewV1(ReportModel):
 
     schema_version: Literal["1.0"] = "1.0"
     duration_column: str | None = Field(default=None, max_length=80)
-    duration_unit: Literal["seconds", "minutes", "hours", "unknown"] = "unknown"
+    duration_unit: Literal["milliseconds", "seconds", "minutes", "hours", "unknown"] = "unknown"
     arrival_time_column: str | None = Field(default=None, max_length=80)
     resource_id_column: str | None = Field(default=None, max_length=80)
     column_meanings: list[ColumnRole] = Field(default_factory=list, max_length=5)

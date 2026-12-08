@@ -248,3 +248,56 @@ def test_new_critic_caution_is_kept_alongside_the_inputs_caveat() -> None:
 
 def test_short_cautions_are_never_treated_as_repeats() -> None:
     assert not repeats_caveat("Critic caution: not measured.", [INPUTS_CAVEAT])
+
+
+def test_caution_that_merges_two_caveats_is_a_repeat() -> None:
+    from app.core.report_builder import EXAMPLE_INPUTS_CAVEAT, OVERLOAD_CAVEAT
+
+    caution = (
+        "Critic caution: Operational inputs for arrival rate and resources are example values "
+        "and not measured data, so utilization and overload indications depend on these."
+    )
+
+    assert repeats_caveat(caution, [EXAMPLE_INPUTS_CAVEAT, OVERLOAD_CAVEAT])
+    assert not repeats_caveat(
+        "Critic caution: The mean is sensitive to two long outliers above 40 minutes.",
+        [EXAMPLE_INPUTS_CAVEAT, OVERLOAD_CAVEAT],
+    )
+
+
+def test_prompts_describe_inputs_by_their_recorded_source() -> None:
+    from app.ai.stages import COMMON_RULES, CRITIC_INSTRUCTIONS
+
+    assert "supplied by the user" not in COMMON_RULES
+    assert "arrival_rate_source" in COMMON_RULES and "resource_count_source" in COMMON_RULES
+    assert "never subtract or add" in COMMON_RULES
+    assert "Never use a caution to praise" in CRITIC_INSTRUCTIONS
+
+
+def test_live_clinic_cautions_are_repeats_but_new_points_are_kept() -> None:
+    from app.analysis.operations import UNIT_DOUBT_FACT
+    from app.core.report_builder import DERIVED_INPUTS_CAVEAT
+
+    shown = [
+        DERIVED_INPUTS_CAVEAT,
+        UNIT_DOUBT_FACT,
+        ("confirmation of the duration unit and inputs (a mean of 11.4 days is implausibly long "
+        "for durations recorded in seconds; offered utilization of 77,347.6% is implausibly high)"),
+    ]
+
+    # Both cautions came from the live clinic rerun on 2026-12-07.
+    assert repeats_caveat(
+        "Critic caution: The arrival rate and resource count are derived, not directly measured, "
+        "and may not reflect true operational capacity.",
+        shown,
+    )
+    assert repeats_caveat(
+        "Critic caution: The offered utilization is very high, but its interpretation is "
+        "uncertain due to unconfirmed duration units.",
+        shown,
+    )
+    for new_point in [
+        "Seven visits exceed 2,000,000 ms and may be data entry errors.",
+        "Handle times may differ by shift; the sample covers one week.",
+    ]:
+        assert not repeats_caveat(f"Critic caution: {new_point}", shown)

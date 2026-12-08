@@ -1,5 +1,100 @@
 # Operations AI development log
 
+## 2026-12-07 - Tighter Critic repeat check
+
+### Summary
+
+- The derived-inputs caveat now uses the words "derived" and "directly measured".
+- The unit-doubt fact counts as a shown caveat when present.
+- Repeat matching treats plurals as singular, and ignores "very" and "true".
+- The two repeated cautions from the clinic rerun are now dropped; new points are kept.
+
+### Validation
+
+- `python -m pytest` (180 passed; a new test uses the live clinic cautions) and `python -m ruff check .`. No API calls.
+
+### Next work
+
+- A team decision on item I (Quick fill and ready status).
+
+## 2026-12-07 - Live reruns after fixes A to H
+
+### Live runs (requested by the developer; no retries)
+
+| Scenario | Calls | Tokens in / out | Cost | Result |
+|---|---|---|---|---|
+| Machine cycles | Interpreter + Critic | 3,818 / 378 | $0.0021 | ready; inputs called "derived"; score clean |
+| Clinic (ms read as s) | Interpreter + Critic | 4,258 / 399 | $0.0023 | needs info, one unit blocker; utilization called unreliable; score clean |
+
+### Found
+
+- Fixes A, B, F and H are confirmed live.
+- In clinic, two Critic cautions that repeat shown caveats are still kept, with word overlap below the threshold.
+- In machine, one assumption mentions the median "used in simulation".
+
+### Next work
+
+- Optionally tighten the repeat check (put "derived" in the caveat wording; count the unit-doubt fact as shown).
+- Team decision on item I.
+
+## 2026-12-07 - Fixes A to H from the live scenario checks
+
+### Summary
+
+- **Prompts:**
+  - inputs are described by their recorded source;
+  - utilization is not read as capacity when the unit is in doubt;
+  - the AI must not add or subtract counts;
+  - the Critic must not use cautions for praise, and each caution is one short sentence.
+- **Readiness:**
+  - one blocker for a unit error, plus a unit-doubt fact;
+  - the sample blocker states the rows still needed.
+- **Critic repeats:** a caution that restates several shown caveats together is dropped.
+- **Fit wording:** "best fit" and "best fitting" are flagged.
+- **Units:** milliseconds is a supported unit and is detected from column names.
+- **Readable numbers:** large statistics and percentages get thousands separators; a lower fence at or below zero is not shown.
+
+### Validation
+
+- `python -m pytest` (179 passed; 11 new or changed cases) and `python -m ruff check .`. No API calls.
+
+### Next work
+
+- One live rerun on the machine and clinic scenarios to confirm the prompt changes.
+- A team decision on whether Quick fill example inputs may give a ready status.
+
+## 2026-12-07 - Live checks on the remaining scenarios
+
+### Live runs (requested by the developer; no retries)
+
+| Scenario | Calls | Inputs | Tokens in / out | Cost | Result |
+|---|---|---|---|---|---|
+| Machine cycles | Interpreter + Critic | derived: 278.3/h, 4 | 3,660 / 408 | $0.0021 | ready; 86.9%; Critic pass |
+| Loan reviews | Interpreter + Critic | derived: 0.66/h, 3 | 3,880 / 410 | $0.0022 | needs info (24 rows); 141.9%; Critic pass |
+| Clinic (ms read as s) | Interpreter + Critic | derived: 8.45/h, 3 | 4,061 / 499 | $0.0023 | needs info (unit checks); Critic revise |
+| Semicolon export | Interpreter + Critic | example: 60/h, 5 | 3,573 / 382 | $0.0021 | ready; 207.4% overload; Critic pass |
+
+- All four reports pass the evaluation scorer, with no removed claims and no fallback.
+- The per-run annotations and a comparison across all eight scenarios are in `docs/LIVE_SCENARIO_CHECKS_2026-12-07.md`.
+
+### Found (not yet fixed)
+
+- The prompt rule "operational_inputs are supplied by the user" still makes the AI call derived inputs "user-supplied".
+- In the clinic run, utilization from a likely unit error was framed as a capacity problem.
+- The AI computed "6 more rows" itself.
+- Critic repeats that span two caveats are not dropped.
+- "Best fitting" is not flagged as fit wording.
+- There is no millisecond unit.
+- Quick fill example inputs can still give a ready status; this needs a team decision.
+
+### Validation
+
+- `python -m pytest` and `python -m ruff check .`. There was no code change. Usage history has all four runs.
+
+### Next work
+
+- Agree an order for fixes A to I in the checks doc, and decide on I.
+
 ## 2026-12-07 - Where the arrival rate and resource count came from
 
 ### Changed

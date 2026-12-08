@@ -10,13 +10,18 @@ from app.analysis.distributions import KS_REJECT_PVALUE, MIN_FIT_SAMPLE
 from app.analysis.statistics import AnalysisError
 from app.core.models import EvidencePackage, OperationalInputs
 
-UNITS_PER_HOUR = {"seconds": 3600.0, "minutes": 60.0, "hours": 1.0}
+UNITS_PER_HOUR = {"milliseconds": 3_600_000.0, "seconds": 3600.0, "minutes": 60.0, "hours": 1.0}
 MAX_READY_EXCLUDED_PERCENT = 20.0
 IMPLAUSIBLE_UTILIZATION = 3.0
-# A mean above a week, in a column read as seconds or minutes, usually means the unit is wrong
-# (for example milliseconds read as seconds). Hours are not checked; multi-day work is normal.
-SHORT_UNITS = ("seconds", "minutes")
+# A mean above a week, in a column read as milliseconds, seconds or minutes, usually means the
+# unit is wrong (for example milliseconds read as seconds). Hours are not checked; multi-day work
+# is normal.
+SHORT_UNITS = ("milliseconds", "seconds", "minutes")
 IMPLAUSIBLE_MEAN_HOURS = 7 * 24.0
+UNIT_DOUBT_FACT = (
+    "The duration unit is unconfirmed, so offered utilization is uncertain and may be wrong by "
+    "a large factor; it does not show a capacity problem."
+)
 
 
 def format_percent(value: float) -> str:
@@ -24,7 +29,7 @@ def format_percent(value: float) -> str:
 
     if 0 < value < 0.001:
         return "<0.1%"
-    return f"{value:.1%}"
+    return f"{value:,.1%}"
 
 
 def missing_operational_inputs(inputs: OperationalInputs) -> list[str]:
@@ -104,7 +109,8 @@ def readiness_blockers(evidence: EvidencePackage) -> list[str]:
     blockers = []
     if evidence.row_count_valid < MIN_FIT_SAMPLE:
         blockers.append(
-            f"at least {MIN_FIT_SAMPLE} valid durations (only {evidence.row_count_valid} available)"
+            f"at least {MIN_FIT_SAMPLE} valid durations (only {evidence.row_count_valid} "
+            f"available; {MIN_FIT_SAMPLE - evidence.row_count_valid} more needed)"
         )
     elif not evidence.distribution_fits:
         blockers.append("a fitted service-time distribution (none could be fitted)")
@@ -118,27 +124,34 @@ def readiness_blockers(evidence: EvidencePackage) -> list[str]:
         blockers.append(
             f"a review of the {evidence.excluded_percent:g}% of rows excluded by validation"
         )
-    mean_hours = (
-        evidence.statistics.mean / UNITS_PER_HOUR[evidence.unit]
-        if evidence.unit in UNITS_PER_HOUR
-        else None
-    )
-    if (
-        evidence.unit in SHORT_UNITS
-        and mean_hours is not None
-        and mean_hours > IMPLAUSIBLE_MEAN_HOURS
-    ):
-        blockers.append(
-            f"confirmation of the duration unit (a mean of {mean_hours / 24:,.1f} days is "
-            f"implausibly long for durations recorded in {evidence.unit})"
+    # One cause (usually the wrong unit) can trip both unit checks; report it once.
+    reasons = []
+    if _implausible_mean(evidence):
+        mean_days = evidence.statistics.mean / UNITS_PER_HOUR[evidence.unit] / 24
+        reasons.append(
+            f"a mean of {mean_days:,.1f} days is implausibly long for durations recorded in "
+            f"{evidence.unit}"
         )
-    utilization = evidence.offered_utilization
-    if utilization is not None and utilization > IMPLAUSIBLE_UTILIZATION:
-        blockers.append(
-            f"confirmation of the duration unit and inputs (offered utilization of "
-            f"{format_percent(utilization)} is implausibly high)"
+    if _implausible_utilization(evidence):
+        reasons.append(
+            f"offered utilization of {format_percent(evidence.offered_utilization)} is "
+            "implausibly high"
         )
+    if reasons:
+        subject = "duration unit and inputs" if _implausible_utilization(evidence) else "duration unit"
+        blockers.append(f"confirmation of the {subject} ({'; '.join(reasons)})")
     return blockers
+
+
+def _implausible_mean(evidence: EvidencePackage) -> bool:
+    if evidence.unit not in SHORT_UNITS:
+        return False
+    return evidence.statistics.mean / UNITS_PER_HOUR[evidence.unit] > IMPLAUSIBLE_MEAN_HOURS
+
+
+def _implausible_utilization(evidence: EvidencePackage) -> bool:
+    utilization = evidence.offered_utilization
+    return utilization is not None and utilization > IMPLAUSIBLE_UTILIZATION
 
 
 def assess_readiness(evidence: EvidencePackage) -> EvidencePackage:
@@ -147,6 +160,14 @@ def assess_readiness(evidence: EvidencePackage) -> EvidencePackage:
     blockers = readiness_blockers(evidence)
     if not blockers:
         return evidence
+    facts = list(evidence.known_facts)
+    if evidence.offered_utilization is not None and (
+        _implausible_mean(evidence) or _implausible_utilization(evidence)
+    ):
+        facts.append(UNIT_DOUBT_FACT)
     return evidence.model_copy(
-        update={"missing_information": list(evidence.missing_information) + blockers}
+        update={
+            "missing_information": list(evidence.missing_information) + blockers,
+            "known_facts": facts,
+        }
     )

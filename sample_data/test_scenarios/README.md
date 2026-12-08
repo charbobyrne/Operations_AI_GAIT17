@@ -23,7 +23,7 @@ The default column is the one the app selects on upload. It now prefers a column
 | `loan_review_hours_small.csv` | 24 | `review_hours` | hours | Hours, and fewer than 30 rows, so it must never be ready. |
 | `it_tickets_messy.csv` | 400 | `resolution_minutes` | minutes | Heavy tail plus text, blanks, zeros, negatives, `inf` and `#VALUE!`: 27.5% excluded, above the 20% limit. |
 | `warehouse_picks_bimodal.csv` | 500 | `pick_seconds` | seconds | Two processes mixed (single-item and multi-item picks), so no single candidate fits. |
-| `clinic_visits_milliseconds.csv` | 300 | `duration_ms` | seconds (wrong on purpose) | Durations stored in milliseconds; the unit must be questioned. |
+| `clinic_visits_milliseconds.csv` | 300 | `duration_ms` | seconds (wrong on purpose) | Durations stored in milliseconds; the unit must be questioned. The app now pre-selects milliseconds from the name, so choose seconds by hand to test this. |
 | `drive_thru_overloaded.csv` | 700 | `service_sec` | seconds | Exponential-like service at about 54 cars per hour in 2 lanes: demand exceeds capacity (111% utilization). |
 | `european_semicolon_export.csv` | 60 | `minutes` | minutes | A spreadsheet export with semicolons and decimal commas (`5,40`). It must load as three columns with decimal minutes. |
 

@@ -61,7 +61,8 @@ def test_default_column_prefers_durations_over_identifiers(columns: dict, expect
         ("service_sec", "seconds"),
         ("review_hours", "hours"),
         ("handleTimeMinutes", "minutes"),
-        ("duration_ms", None),
+        ("duration_ms", "milliseconds"),
+        ("cycle_msec", "milliseconds"),
         ("duration", None),
     ],
 )

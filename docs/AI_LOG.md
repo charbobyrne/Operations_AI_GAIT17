@@ -1,5 +1,59 @@
 # Operations AI assisted development log
 
+## 2026-12-07 - Tighter Critic repeat check
+
+- **Assistant or tool:** Claude Code (Claude Opus 5.5) development agent.
+- **Objective:** Drop Critic cautions that restate the derived-inputs caveat or the unit blocker.
+- **AI contribution:** Measured word overlap for the live cautions and for new cautions, then reworded two code-written texts, adjusted the word matching, and added a test.
+- **Decisions influenced:** The 0.6 threshold is unchanged. Repeats now score 0.8 or more, and new points score 0.33 or less.
+- **Files affected:** `app/core/report_builder.py`, `app/analysis/operations.py`, `tests/test_pipeline.py`, the checks doc, and both logs.
+- **Verification:** 180 automated tests and Ruff, with offline clients only.
+- **Product OpenAI API usage:** None.
+- **Human follow-up:** None required.
+
+## 2026-12-07 - Live reruns after fixes A to H
+
+- **Assistant or tool:** Claude Code (Claude Opus 5.5) development agent.
+- **Objective:** Confirm the prompt and evidence changes on live output.
+- **AI contribution:** Ran the machine-cycles and clinic scenarios once each, scored both reports, and compared them with the earlier runs.
+- **Decisions influenced:** Fixes A, B, F and H are confirmed. Two minor follow-ups were recorded in the checks doc.
+- **Files affected:** `docs/LIVE_SCENARIO_CHECKS_2026-12-07.md` and both logs.
+- **Verification:** The evaluation scorer was clean on both reports.
+- **Product OpenAI API usage:** Yes. There were two bounded runs of two calls each on gpt-4.1-mini, with no retries. They used 8,076 input and 777 output tokens, for about $0.0044.
+- **Human follow-up:** Decide on item I and on the optional repeat-check tightening.
+
+## 2026-12-07 - Fixes A to H
+
+- **Assistant or tool:** Claude Code (Claude Opus 5.5) development agent.
+- **Objective:** Fix the eight issues found in the live scenario checks.
+- **AI contribution:**
+  - edited the prompt rules;
+  - changed the readiness blockers and the unit-doubt fact;
+  - added a wider repeat check, the best-fit pattern, the millisecond unit, and number formatting;
+  - wrote the tests.
+- **Decisions influenced:**
+  - Fixes go in code wherever the AI could otherwise get the number wrong (rows needed, unit doubt), with prompt rules only as backup.
+  - Comparing a caution against the union of caveats used a measured threshold, checked on real and new cautions.
+- **Files affected:** `app/ai/stages.py`, `app/analysis/operations.py`, `app/analysis/statistics.py`, `app/analysis/distributions.py`, `app/core/report_builder.py`, `app/core/grounding.py`, `app/core/ai_contracts.py`, `app/data/csv_loader.py`, `ui/streamlit_app.py`, tests, the scenario README, the checks doc, and both logs.
+- **Verification:** 179 automated tests and Ruff, with fake or offline clients only.
+- **Product OpenAI API usage:** None.
+- **Human follow-up:** A live rerun to confirm the prompt changes; a team decision on item I.
+
+## 2026-12-07 - Live checks: remaining scenarios
+
+- **Assistant or tool:** Claude Code (Claude Opus 5.5) development agent.
+- **Objective:** Run the product pipeline live on the machine, loan, clinic and semicolon scenarios, annotate each, and compare all eight.
+- **AI contribution:**
+  - ran each scenario once with the demo script;
+  - checked every report with the evaluation scorer;
+  - traced the "user-supplied" wording to the shared prompt rule;
+  - wrote the annotations and a prioritized list of changes.
+- **Decisions influenced:** The list of candidate fixes (A to I) in `docs/LIVE_SCENARIO_CHECKS_2026-12-07.md`. Nothing was changed in code.
+- **Files affected:** `docs/LIVE_SCENARIO_CHECKS_2026-12-07.md` and both logs.
+- **Verification:** The evaluation scorer on all four reports; pytest and Ruff.
+- **Product OpenAI API usage:** Yes. There were four bounded runs of two calls each (Interpreter and Critic) on gpt-4.1-mini, with no retries. They used 15,174 input and 1,699 output tokens, for about $0.0087.
+- **Human follow-up:** The team should choose which fixes to make, and decide whether Quick fill inputs may give a ready status.
+
 ## 2026-12-07 - Input provenance
 
 - **Assistant or tool:** Claude Code (Claude Opus 5.5) development agent.

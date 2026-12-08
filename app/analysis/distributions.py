@@ -6,6 +6,7 @@ import numpy as np
 import pandas as pd
 from scipy import stats
 
+from app.analysis.statistics import format_number
 from app.core.models import (
     BoxPlotSummary,
     DistributionCurvePoint,
@@ -215,7 +216,8 @@ def build_distribution_analysis(
     if box_plot.outlier_count:
         facts.append(
             f"{box_plot.outlier_count} valid observations lie outside the box-plot fences "
-            f"({box_plot.lower_fence:.4g} to {box_plot.upper_fence:.4g}); the mean is sensitive to them."
+            f"({_fence_text(box_plot.lower_fence, box_plot.upper_fence)}); the mean is "
+            "sensitive to them."
         )
     return (
         evidence.model_copy(
@@ -234,3 +236,11 @@ def build_distribution_analysis(
             box_plot=box_plot,
         ),
     )
+
+
+def _fence_text(lower: float, upper: float) -> str:
+    """The fences as a reader sees them; a lower fence at or below zero cannot flag a duration."""
+
+    if lower <= 0:
+        return f"above {format_number(upper)}"
+    return f"below {format_number(lower)} or above {format_number(upper)}"

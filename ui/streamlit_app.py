@@ -46,7 +46,7 @@ from ui.workspace import (
 
 SAMPLE_DATA = ROOT / "sample_data" / "call_center_calls.csv"
 CHART_COLORS = ["#38bdf8", "#a78bfa", "#34d399", "#fb7185", "#fbbf24"]
-UNITS = ["seconds", "minutes", "hours"]
+UNITS = ["milliseconds", "seconds", "minutes", "hours"]
 
 
 def format_usd(value: float) -> str:

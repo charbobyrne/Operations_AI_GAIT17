@@ -6,6 +6,14 @@ import pandas as pd
 from app.core.models import DescriptiveStatistics, EvidencePackage, ExclusionSummary
 
 
+def format_number(value: float) -> str:
+    """Readable text for a statistic: 988,036 rather than 9.88e+05, and 10.37 for small values."""
+
+    if abs(value) >= 1000:
+        return f"{value:,.0f}"
+    return f"{value:.4g}"
+
+
 class AnalysisError(ValueError):
     """Raised when a selected column cannot produce reliable statistics."""
 

@@ -47,6 +47,8 @@ FIT_OVERCLAIM_PATTERNS = [
     # "the data fit a lognormal distribution", "durations follow a gamma distribution".
     r"\b(?:fits?|follows?|followed)\s+(?:a|an|the)\s+(?:\w+\s+)?distribution\b",
     r"\bis\s+(?:\w+\s+)?distributed\b",
+    # "best fitting", "the best fit": the leading candidate is only the best of those tested.
+    r"\bbest[\s-]+fit(?:s|ted|ting)?\b",
 ]
 NEGATION = re.compile(r"\b(?:no|not|never|without)\b|n't\b", re.IGNORECASE)
 NEGATION_WINDOW_WORDS = 4

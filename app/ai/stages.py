@@ -31,8 +31,12 @@ COMMON_RULES = """
 Use only the supplied JSON. Never invent statistics, arrivals, staffing, capacity, bottlenecks,
 causes, or business context. Never calculate new numbers; quote only values present in the input.
 Call the top-ranked distribution the leading tested candidate; never describe a fit as strong,
-confirmed, or proven. operational_inputs are supplied by the user, not measured; say so when you
-use them. Quote offered_utilization as given; do not derive waiting times or queue lengths.
+confirmed, or proven. operational_inputs are not measured: describe each by its recorded
+arrival_rate_source and resource_count_source (entered by the user, an example value, or derived
+from the file's columns), never as user-supplied unless the source is entered. Quote
+offered_utilization as given; do not derive waiting times or queue lengths. If
+missing_information asks to confirm the duration unit, treat utilization as unreliable and do not
+describe it as a capacity problem. Quote counts as given; never subtract or add them.
 Be brief: every length and item limit in the schema is a hard maximum.
 """.strip()
 
@@ -69,8 +73,10 @@ CRITIC_INSTRUCTIONS = (
     "caveat. verdict: pass when there are no issues, revise when there are, and block only "
     "when the whole explanation is unsafe. Add a caution only for a caveat the report does "
     "not already carry: the report always states that the leading fit is a tested candidate, "
-    "not confirmation, that supplied arrival rate and resources are not measured, and, when "
-    "offered utilization is at or above 100%, that demand exceeds the supplied resources. "
+    "not confirmation, that the arrival rate and resources are not measured and where they "
+    "came from, and, when offered utilization is at or above 100%, that demand exceeds the "
+    "supplied resources. Never use a caution to praise the report; leave cautions empty when "
+    "nothing is missing. Each caution is one short sentence. "
     + COMMON_RULES
     + " "
     + describe_limits(CriticReviewV1)
