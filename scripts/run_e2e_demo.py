@@ -5,14 +5,14 @@ import json
 import sys
 from pathlib import Path
 
-import pandas as pd
-
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from app.ai.client import OpenAIClient
 from app.core.config import get_settings
-from app.orchestration.pipeline import run_pipeline
+from app.core.models import OperationalInputs
+from app.data.csv_loader import load_csv
+from app.orchestration.pipeline import estimate_pipeline_cost, record_pipeline_usage, run_pipeline
 
 DEFAULT_INPUT = ROOT / "sample_data" / "call_center_calls.csv"
 DEFAULT_OUTPUT = ROOT / "output" / "sample_e2e_report.json"
@@ -26,6 +26,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--column", default="handle_seconds", help="Positive numeric duration column")
     parser.add_argument("--unit", default="seconds", help="Unit displayed in the report")
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT, help="JSON report path")
+    parser.add_argument("--arrival-rate", type=float, default=None, help="Arrivals per hour (optional)")
+    parser.add_argument("--resources", type=int, default=None, help="Parallel resources (optional)")
     parser.add_argument(
         "--offline",
         action="store_true",
@@ -49,12 +51,22 @@ def main() -> int:
         )
         return 2
 
-    frame = pd.read_csv(args.input)
+    frame = load_csv(args.input.read_bytes())
+    inputs = OperationalInputs(arrival_rate_per_hour=args.arrival_rate, resource_count=args.resources)
     client = None if args.offline else OpenAIClient(settings)
+    estimate = None
+    if client is not None:
+        estimate = estimate_pipeline_cost(frame, args.column, args.unit, settings, inputs=inputs)
+        print(
+            f"Estimated cost: about ${estimate.estimated_cost_usd:.4f}, "
+            f"at most ${estimate.maximum_cost_usd:.4f} (two calls, no retries)."
+        )
 
     print(f"Analyzing {len(frame)} rows from {args.input.name}...")
     print("Running deterministic demo stages..." if args.offline else "Calling the Interpreter and Critic OpenAI stages...")
-    result = run_pipeline(frame, args.column, args.unit, ai_client=client)
+    result = run_pipeline(frame, args.column, args.unit, ai_client=client, inputs=inputs)
+    if estimate is not None:
+        record_pipeline_usage(estimate, result.usage, settings, completed=result.ai_completed)
 
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(result.model_dump(), indent=2), encoding="utf-8")
@@ -67,6 +79,8 @@ def main() -> int:
     print(f"Grounding passed: {result.final_report.grounding.passed}")
     if result.usage:
         print(f"API tokens: {sum(record.total_tokens for record in result.usage)}")
+    if result.ai_fallback:
+        print(f"AI text withheld: {result.ai_fallback}")
     print(f"Report written to: {args.output}")
     return 0
 

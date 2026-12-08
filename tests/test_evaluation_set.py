@@ -1,14 +1,17 @@
 """Offline evaluation set: every case must pass without spending API credits."""
 
+import numpy as np
+import pandas as pd
 import pytest
 
 from app.core.report_models import RunStatus
-from app.evaluation.cases import load_dataset_cases, load_saved_runs
+from app.evaluation.cases import DEFAULT_PROHIBITED_PATTERNS, load_dataset_cases, load_saved_runs
 from app.evaluation.scorecard import (
     evaluate_dataset_case,
     score_final_report,
     score_saved_run,
 )
+from app.orchestration.pipeline import run_pipeline
 
 DATASET_CASES = load_dataset_cases()
 SAVED_RUNS = load_saved_runs()
@@ -89,3 +92,18 @@ def test_recorded_live_output_overclaims_fit_before_grounding() -> None:
 
     assert find_fit_overclaims(live.final_report)
     assert live.final_report.candidate_fit.evidence_strength.value == "strong"
+
+
+@pytest.mark.parametrize(("inputs", "flagged"), [(None, True), ((18.0, 2), False)])
+def test_utilization_figure_is_prohibited_only_without_inputs(inputs, flagged: bool) -> None:
+    from app.core.models import OperationalInputs
+
+    frame = pd.DataFrame({"d": np.random.default_rng(5).gamma(4.0, 1.25, 200)})
+    supplied = OperationalInputs(arrival_rate_per_hour=inputs[0], resource_count=inputs[1]) if inputs else None
+    result = run_pipeline(frame, "d", "minutes", inputs=supplied)
+    report = result.final_report.model_copy(update={"executive_summary": "Offered utilization is 75.0%."})
+    sources = {"evidence": result.evidence, "analyst": result.analyst, "interpreter": result.interpreter}
+
+    score = score_final_report("utilization", report, sources, DEFAULT_PROHIBITED_PATTERNS)
+
+    assert ("no_prohibited_claims" in {check.name for check in score.failures}) is flagged

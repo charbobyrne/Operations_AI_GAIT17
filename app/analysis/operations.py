@@ -6,7 +6,7 @@ resource time the work would demand. Readiness for simulation input is decided h
 rules, never by a model.
 """
 
-from app.analysis.distributions import MIN_FIT_SAMPLE
+from app.analysis.distributions import KS_REJECT_PVALUE, MIN_FIT_SAMPLE
 from app.analysis.statistics import AnalysisError
 from app.core.models import EvidencePackage, OperationalInputs
 
@@ -92,6 +92,12 @@ def readiness_blockers(evidence: EvidencePackage) -> list[str]:
         )
     elif not evidence.distribution_fits:
         blockers.append("a fitted service-time distribution (none could be fitted)")
+    elif evidence.distribution_fits[0].ks_pvalue < KS_REJECT_PVALUE:
+        blockers.append(
+            f"a service-time distribution that fits the data (the leading candidate, "
+            f"{evidence.distribution_fits[0].label}, fails the goodness-of-fit check; the data "
+            "may mix more than one process)"
+        )
     if evidence.excluded_percent > MAX_READY_EXCLUDED_PERCENT:
         blockers.append(
             f"a review of the {evidence.excluded_percent:g}% of rows excluded by validation"

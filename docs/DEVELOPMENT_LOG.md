@@ -1,5 +1,51 @@
 # Operations AI development log
 
+## 2026-12-07 - Findings from the live scenario checks fixed
+
+### Fixed
+
+- **Utilization rule in the evaluation:** the prohibited pattern for a utilization figure (`UTILIZATION_VALUE_PATTERN` in `app/evaluation/cases.py`) applies only when the evidence has no offered utilization. With supplied inputs, reporting the computed figure is correct. The warehouse live report's "Offered utilization is 19.8%" was flagged before.
+- **Readiness with a failed fit:** when the leading candidate fails the KS check (p < 0.01), readiness is blocked with "a service-time distribution that fits the data…". The warehouse scenario is now `needs_more_information`, which agrees with the AI's own advice to collect more process detail. No other scenario and not the call-center sample changed status.
+- `tests/test_operational_inputs.py` used only the values 4, 5 and 6 repeated, which no continuous distribution fits. It now uses continuous gamma data scaled to the same mean.
+
+### Validation
+
+- `python -m pytest` (162 passed) and `python -m ruff check .`. All scenarios and the sample re-run Offline. No API calls.
+
+### Next work
+
+- None from the live checks.
+
+## 2026-12-07 - Live checks on the warehouse and drive-thru scenarios
+
+### Changed
+
+- `scripts/run_e2e_demo.py` accepts `--arrival-rate` and `--resources` and loads files with `load_csv`, so it detects delimiters like the app. It prints the estimate before a live run and records usage in the history, as the workspace does.
+
+### Live runs (requested by the developer; one bounded run each, two calls, no retries)
+
+| Scenario | Inputs | Tokens in / out | Cost | Latency | Result |
+|---|---|---|---|---|---|
+| Warehouse picks (bimodal) | 47.3/h, 6 pickers | 3,517 / 379 | $0.0020 | 7.7 s + 2.0 s | ready; Critic pass |
+| Drive-thru (overloaded) | 54.3/h, 2 lanes | 3,632 / 404 | $0.0021 | 6.0 s + 1.4 s | ready; Critic pass |
+
+- **Warehouse:** the AI followed the weak fit support. It said Lognormal "does not fit well, suggesting mixed processes", and recommended collecting process detail and using Lognormal cautiously. One summary phrase, "fits best among tested candidates", is relative and was not flagged.
+- **Drive-thru:** the AI stated the overload and that queues would grow without limit. The code-written overload warning was shown. One recommendation, "Review resource capacity or arrival rate to reduce offered utilization below 100%", is general advice, not a staffing number.
+- In both runs the Critic's two cautions repeated report caveats and were dropped; the warnings list holds only code-written caveats.
+
+### Found
+
+- The evaluation pattern `utilization (is|was|of) \d` flags the warehouse report's correct statement "Offered utilization is 19.8%". The pattern dates from before inputs existed. With supplied inputs, utilization is a computed fact.
+- A sample whose leading candidate fails the KS check is still ready for simulation input, so the AI recommends collecting more detail while the status says ready.
+
+### Validation
+
+- `python -m pytest` and `python -m ruff check .`; an Offline run of the updated script. Reports are in `output/` (untracked).
+
+### Next work
+
+- Both findings were fixed in the next entry.
+
 ## 2026-12-07 - Five problems from the test scenarios fixed
 
 ### Fixed

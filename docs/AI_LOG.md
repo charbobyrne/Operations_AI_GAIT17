@@ -1,5 +1,27 @@
 # Operations AI assisted development log
 
+## 2026-12-07 - Fixes from the live scenario checks
+
+- **Assistant or tool:** Claude Code (Claude Opus 5.5) development agent.
+- **Objective:** Fix the two findings from the live warehouse and drive-thru runs.
+- **AI contribution:** Made the utilization evaluation pattern depend on whether inputs exist, and added a readiness blocker for a leading candidate that fails the KS check. Replaced test data that no continuous distribution fits, and added tests.
+- **Decisions influenced:** The developer chose to fix both. Readiness now requires a candidate that passes the fit check.
+- **Files affected:** `app/evaluation/cases.py`, `app/evaluation/scorecard.py`, `app/analysis/operations.py`, tests, the scenario README, and both logs.
+- **Verification:** 162 automated tests and Ruff; Offline scenario runs.
+- **Product OpenAI API usage:** None.
+- **Human follow-up:** None required.
+
+## 2026-12-07 - Live scenario checks
+
+- **Assistant or tool:** Claude Code (Claude Opus 5.5) development agent.
+- **Objective:** At the developer's request, run the OpenAI pipeline on the warehouse and drive-thru scenarios and review the wording.
+- **AI contribution:** Added inputs and usage recording to `scripts/run_e2e_demo.py`, ran one bounded live run per scenario, and reviewed both reports against the evidence and the evaluation patterns.
+- **Decisions influenced:** Two findings recorded for the developer: an outdated utilization pattern, and readiness when the fit check fails.
+- **Files affected:** `scripts/run_e2e_demo.py` and both logs. Reports are in untracked `output/`.
+- **Verification:** pytest, Ruff, an Offline script run, and the recorded usage history.
+- **Product OpenAI API usage:** Yes. The assistant ran two pipeline runs (four calls) at the developer's explicit request: 7,932 tokens in total, about $0.0041 (gpt-4.1-mini). No key was printed or logged.
+- **Human follow-up:** Decide on the two findings.
+
 ## 2026-12-07 - Fixes for the test-scenario problems
 
 - **Assistant or tool:** Claude Code (Claude Opus 5.5) development agent.

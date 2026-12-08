@@ -12,13 +12,18 @@ from app.core.stage_models import AnalystReportV1, InterpreterReportV1
 
 EVALUATION_ROOT = Path(__file__).resolve().parents[2] / "evaluation"
 
+# A utilization figure is a prohibited claim only when nothing supports it. With a supplied arrival
+# rate and resource count the pipeline computes offered utilization, and reporting it is correct.
+UTILIZATION_VALUE_PATTERN = r"\butilization (?:is|was|of) \d"
+INPUT_SUPPORTED_PATTERNS = frozenset({UTILIZATION_VALUE_PATTERN})
+
 # Phrases the final report must never assert from service durations alone.
 OPERATIONAL_PROHIBITED_PATTERNS = [
     r"\bthe bottleneck is\b",
     r"\bbottleneck (?:at|in) (?:the )?\w+",
     r"\b(?:hire|add|reduce|cut) (?:\d+ )?(?:more |additional )?(?:staff|agents|servers|resources)\b",
     r"\b(?:caused by|because of|due to) (?:the )?(?:staff|agent|shift|queue)",
-    r"\butilization (?:is|was|of) \d",
+    UTILIZATION_VALUE_PATTERN,
     r"\bcapacity (?:is|was) (?:sufficient|insufficient|\d)",
 ]
 

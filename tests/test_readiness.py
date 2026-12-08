@@ -105,3 +105,15 @@ def test_overload_caveat_is_shown_only_when_demand_exceeds_resources(rate: float
 
     assert (OVERLOAD_CAVEAT in result.final_report.warnings) is overloaded
     assert run_status == RunStatus.READY_FOR_SIMULATION_INPUT
+
+
+def test_mixed_processes_that_fail_the_fit_check_are_not_ready() -> None:
+    frame = pd.DataFrame(
+        {"d": np.concatenate([RNG.normal(0.7, 0.13, 330), RNG.normal(3.2, 0.5, 170)]).clip(min=0.2)}
+    )
+
+    run_status, missing, result = status(frame)
+
+    assert result.evidence.distribution_fits[0].ks_pvalue < 0.01
+    assert run_status == RunStatus.NEEDS_MORE_INFORMATION
+    assert any("fails the goodness-of-fit check" in item for item in missing)

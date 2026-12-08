@@ -19,7 +19,7 @@ from app.core.grounding import (
 )
 from app.core.models import PipelineResult
 from app.core.report_models import EvidenceReference, FinalReportV1
-from app.evaluation.cases import DatasetCase, SavedRunBundle
+from app.evaluation.cases import INPUT_SUPPORTED_PATTERNS, DatasetCase, SavedRunBundle
 from app.orchestration.pipeline import run_pipeline
 
 
@@ -86,10 +86,12 @@ def score_final_report(
             unresolved.append(f"{reference.source}.{reference.field_path}")
     score.add("references_resolve", not unresolved, ", ".join(unresolved))
 
+    evidence = sources.get("evidence")
+    if getattr(evidence, "offered_utilization", None) is not None:
+        prohibited_patterns = [p for p in prohibited_patterns if p not in INPUT_SUPPORTED_PATTERNS]
     hits = find_unnegated(user_facing_text(report), prohibited_patterns)
     score.add("no_prohibited_claims", not hits, ", ".join(hits))
 
-    evidence = sources.get("evidence")
     allowed = getattr(evidence, "leading_fit_support", None)
     if allowed is not None:
         claimed = report.candidate_fit.evidence_strength

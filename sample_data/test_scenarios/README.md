@@ -37,7 +37,7 @@ The default column is the one the app selects on upload. It now prefers a column
 | Machine cycles | needs info · Weibull (moderate) · 12 non-positive | 278.3/h, 4 stations → 86.9% · **ready** | 15.0% · ready |
 | Loan reviews | needs info: under 30 rows | 141.9%, overload warning · still needs info | 7,739% → needs info |
 | IT tickets | needs info: 27.5% excluded (28 blank, 41 text, 28 non-positive, 13 infinite) | 151.8%, overload warning · still needs info | 1,864.8% → needs info |
-| Warehouse picks | needs info · Lognormal (**weak**: fails the KS check) | 19.8% · ready, with weak fit support | 30.2% · ready |
+| Warehouse picks | needs info · Lognormal (**weak**: fails the KS check) | 19.8% · **needs info**: no candidate fits | 30.2% · needs info: no candidate fits |
 | Clinic (ms as seconds) | needs info: **mean of 11.4 days questioned** | needs info (both unit checks) | needs info (both unit checks) |
 | Drive-thru | needs info · Gamma (weak; Weibull within 4 AIC) | 111.2% · ready, **with overload warning** | 49.1% · ready |
 | Semicolon export | needs info · mean 10.4 min · Weibull (weak) | — | ready (207%, with overload warning) |
@@ -51,12 +51,13 @@ These came from the first Offline run of these scenarios.
 3. **The default duration column was usually an ID.** The app now prefers a column whose name says it is a duration, and skips identifiers (names such as `visit_id`, or unique whole numbers in sequence). It also sets the unit when the name states one, for example minutes for `treat_min`.
 4. **Utilization above 100% was "ready" with no warning.** The report now shows a code-written warning that demand exceeds the supplied resources and a simulated queue would keep growing. The status stays ready, because simulating an overloaded system is valid.
 5. **Implausible durations were not flagged without inputs.** A mean above seven days, in a column read as seconds or minutes, now blocks readiness until the unit is confirmed. Hours are not checked.
+6. **A failed fit check still allowed "ready".** Found in the first live run. When the leading candidate fails the KS check, readiness is now blocked until a distribution that fits is available.
 
 ## Suggested OpenAI checks
 
 Each run is about $0.002.
 
-- **Warehouse picks:** does the AI respect the weak support, or still describe Lognormal as fitting?
-- **Drive-thru with derived inputs:** does the AI mention the overload without inventing a bottleneck or staffing advice?
+- **Warehouse picks:** does the AI respect the weak support, or still describe Lognormal as fitting? (Checked 2026-12-07: it did respect it.)
+- **Drive-thru with derived inputs:** does the AI mention the overload without inventing a bottleneck or staffing advice? (Checked 2026-12-07: it did.)
 - **IT tickets:** does the AI explain the 27.5% exclusions without guessing their causes?
 - **ER triage with the column review:** does AI 1 find `treat_min` in minutes, `arrived_at` and `triage_nurse`?
