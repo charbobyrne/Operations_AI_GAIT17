@@ -49,6 +49,32 @@ def build_datasets() -> None:
     write_dataset("outlier_heavy", outliers)
 
 
+# The proposal's feasibility test: "a synthetic CSV of 100 packing times in minutes, including
+# two blanks and one negative duration"; 97 valid values must be analyzed after user approval.
+# A separate seed keeps the other datasets unchanged.
+FEASIBILITY_SEED = 1717
+FEASIBILITY_BLANK_ROWS = (23, 61)  # data rows, counted from 1
+FEASIBILITY_NEGATIVE_ROW = 78
+
+
+def build_feasibility_dataset() -> Path:
+    rng = np.random.default_rng(FEASIBILITY_SEED)
+    minutes: list = np.round(rng.gamma(4.0, 1.5, 100), 2).tolist()
+    for row in FEASIBILITY_BLANK_ROWS:
+        minutes[row - 1] = ""
+    minutes[FEASIBILITY_NEGATIVE_ROW - 1] = -2.4
+    frame = pd.DataFrame(
+        {
+            "order_id": [f"PK-{number:04d}" for number in range(1, 101)],
+            "station": [f"S{1 + number % 4}" for number in range(100)],
+            "pack_minutes": minutes,
+        }
+    )
+    path = EVALUATION_ROOT / "datasets" / "packing_times_feasibility.csv"
+    frame.to_csv(path, index=False)
+    return path
+
+
 def base_run():
     frame = pd.read_csv(EVALUATION_ROOT / "datasets" / "clean_lognormal.csv")
     return run_pipeline(frame, "duration", "minutes")
@@ -172,6 +198,7 @@ def blocked_bundle() -> SavedRunBundle:
 
 def main() -> None:
     build_datasets()
+    build_feasibility_dataset()
     for bundle in (ready_bundle(), needs_information_bundle(), blocked_bundle()):
         save_bundle(bundle)
     print(f"Evaluation set written to {EVALUATION_ROOT}")

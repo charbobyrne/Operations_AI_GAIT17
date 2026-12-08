@@ -24,7 +24,7 @@ from app.ai.stages import (
 from app.analysis.columns import keep_known_columns, profile_columns
 from app.analysis.distributions import build_distribution_analysis
 from app.analysis.operations import apply_operational_inputs, assess_readiness
-from app.analysis.statistics import analyze_duration_column
+from app.analysis.statistics import analyze_duration_column, describe_exclusions
 from app.core.ai_contracts import ColumnReviewV1
 from app.core.config import Settings
 from app.core.grounding import enforce_final_report_grounding
@@ -55,10 +55,22 @@ def build_evidence(
     column: str,
     unit: str,
     inputs: OperationalInputs | None = None,
+    exclusions_confirmed: bool = False,
 ) -> tuple[EvidencePackage, VisualizationData]:
     """All deterministic analysis: statistics, fits, supplied inputs, and readiness."""
 
     evidence = analyze_duration_column(frame, column, unit)
+    if exclusions_confirmed:
+        evidence = evidence.model_copy(
+            update={
+                "exclusions_confirmed": True,
+                "known_facts": [
+                    *evidence.known_facts,
+                    (f"Before the run, the user confirmed the unit ({unit}) and the excluded rows "
+                    f"({describe_exclusions(evidence.exclusions)})."),
+                ],
+            }
+        )
     evidence, visualizations = build_distribution_analysis(frame, column, evidence)
     evidence = apply_operational_inputs(evidence, inputs)
     return assess_readiness(evidence), visualizations
@@ -70,8 +82,9 @@ def run_pipeline(
     unit: str,
     ai_client: AIClient | None = None,
     inputs: OperationalInputs | None = None,
+    exclusions_confirmed: bool = False,
 ) -> PipelineResult:
-    evidence, visualizations = build_evidence(frame, column, unit, inputs)
+    evidence, visualizations = build_evidence(frame, column, unit, inputs, exclusions_confirmed)
     analyst_report = build_analyst_report(evidence)
     interpreter_report, removed = build_interpreter_report(
         evidence, analyst_report, computed_interpreter_draft(evidence)

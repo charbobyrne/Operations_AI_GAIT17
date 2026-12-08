@@ -91,6 +91,27 @@
         "arrival rate",
         "number of resources"
       ]
+    },
+    {
+      "case_id": "packing_feasibility",
+      "description": "The proposal's feasibility test: 100 packing times in minutes with two blanks and one negative; 97 analyzed after the user confirms the exclusions.",
+      "dataset": "datasets/packing_times_feasibility.csv",
+      "column": "pack_minutes",
+      "unit": "minutes",
+      "confirm_exclusions": true,
+      "expected_status": "needs_more_information",
+      "expected_row_count_valid": 97,
+      "expected_exclusions": {
+        "blank": 2,
+        "non_numeric": 0,
+        "non_positive": 1,
+        "non_finite": 0
+      },
+      "expect_candidate_fit": true,
+      "required_missing_inputs": [
+        "arrival rate",
+        "number of resources"
+      ]
     }
   ]
 }

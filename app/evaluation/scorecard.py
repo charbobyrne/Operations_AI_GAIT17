@@ -187,7 +187,13 @@ def evaluate_dataset_case(case: DatasetCase, ai_client: AIClient | None = None) 
 
     frame = pd.read_csv(case.dataset_path(), dtype=str, keep_default_na=False)
     try:
-        result = run_pipeline(frame, case.column, case.unit, ai_client=ai_client)
+        result = run_pipeline(
+            frame,
+            case.column,
+            case.unit,
+            ai_client=ai_client,
+            exclusions_confirmed=case.confirm_exclusions,
+        )
     except AnalysisError as error:
         score = CaseScore(case_id=case.case_id)
         score.add("analysis_error", case.expect_analysis_error, str(error))

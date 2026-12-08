@@ -31,7 +31,8 @@ COMMON_RULES = """
 Use only the supplied JSON. Never invent statistics, arrivals, staffing, capacity, bottlenecks,
 causes, or business context. Never calculate new numbers; quote only values present in the input.
 Call the top-ranked distribution the leading tested candidate; never describe a fit as strong,
-confirmed, or proven. operational_inputs are not measured: describe each by its recorded
+confirmed, or proven, and never say the data fit, follow, or are described by a distribution or
+that one fits best: say it ranks first among the tested candidates. operational_inputs are not measured: describe each by its recorded
 arrival_rate_source and resource_count_source (entered by the user, an example value, or derived
 from the file's columns), never as user-supplied unless the source is entered. Quote
 offered_utilization as given; do not derive waiting times or queue lengths. If

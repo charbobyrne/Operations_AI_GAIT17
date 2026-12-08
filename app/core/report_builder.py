@@ -630,6 +630,11 @@ def build_final_report(
             summary=(
                 f"{evidence.row_count_valid} of {evidence.row_count_original} rows were valid "
                 f"for descriptive analysis ({evidence.excluded_percent:g}% excluded)."
+                + (
+                    " The user confirmed the unit and the exclusions before the run."
+                    if evidence.exclusions_confirmed
+                    else ""
+                )
             ),
             evidence=[_ref("evidence", "row_count_valid", "Valid-row count.")],
         ),

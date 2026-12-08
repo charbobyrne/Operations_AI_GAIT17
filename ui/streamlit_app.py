@@ -13,7 +13,7 @@ sys.path.insert(0, str(ROOT))
 
 from app.ai.client import OpenAIClient
 from app.analysis.columns import estimate_inputs_from_columns
-from app.analysis.statistics import AnalysisError
+from app.analysis.statistics import AnalysisError, describe_exclusions, preview_exclusions
 from app.chat.client import DockerModelRunnerClient
 from app.chat.models import ChatMessage
 from app.chat.service import ReportChatService
@@ -51,6 +51,36 @@ UNITS = ["milliseconds", "seconds", "minutes", "hours"]
 
 def format_usd(value: float) -> str:
     return f"${value:.4f}" if value < 0.01 else f"${value:.3f}"
+
+
+def render_exclusion_confirmation(data: pd.DataFrame, data_label: str, column: str, unit: str) -> bool:
+    """The proposal's approval step: the user sees the excluded rows and confirms the unit.
+
+    The confirmation is keyed to the file, column and unit, so changing any of them clears it.
+    """
+
+    try:
+        summary, rows = preview_exclusions(data, column)
+    except AnalysisError as exc:
+        st.error(str(exc))
+        return False
+    valid = len(data) - summary.total
+    with st.container(border=True):
+        st.markdown("**Confirm before the run**")
+        if summary.total:
+            st.warning(
+                f"{summary.total} of {len(data):,} rows will be excluded "
+                f"({describe_exclusions(summary)}); {valid:,} will be analyzed."
+            )
+            st.dataframe(rows, hide_index=True, width="stretch")
+            if summary.total > len(rows):
+                st.caption(f"Showing the first {len(rows)} of {summary.total} excluded rows.")
+        else:
+            st.success(f"All {len(data):,} rows in '{column}' are valid; none will be excluded.")
+        return st.checkbox(
+            f"I confirm the unit is {unit} and the rows to exclude",
+            key=f"confirm_exclusions_{hash((data_label, len(data), column, unit))}",
+        )
 
 
 def render_cost_estimate(estimate, live: bool) -> None:
@@ -833,12 +863,15 @@ with st.expander("Analysis setup", expanded=st.session_state.pipeline_result is 
     if cost_estimate is not None:
         render_cost_estimate(cost_estimate, live=mode == "OpenAI")
 
-    run_approved = True
+    exclusions_confirmed = render_exclusion_confirmation(data, data_label, column, unit)
+    run_approved = exclusions_confirmed
     if mode == "OpenAI":
-        run_approved = cost_estimate is not None and confirm_token_allowance(
+        # Both boxes always render; the run needs both ticked.
+        tokens_approved = cost_estimate is not None and confirm_token_allowance(
             cost_estimate,
             (data_label, len(data), column, unit, arrival_rate, resource_count),
         )
+        run_approved = run_approved and tokens_approved
 
     if st.button("Run analysis", type="primary", width="stretch", disabled=not run_approved):
         messages = []
@@ -855,6 +888,7 @@ with st.expander("Analysis setup", expanded=st.session_state.pipeline_result is 
                     unit,
                     ai_client=ai_client,
                     inputs=operational_inputs,
+                    exclusions_confirmed=exclusions_confirmed,
                 )
             result_now = st.session_state.pipeline_result
             if result_now.ai_fallback:

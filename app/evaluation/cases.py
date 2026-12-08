@@ -50,6 +50,8 @@ class DatasetCase(EvaluationModel):
     column: str = "duration"
     unit: str = "minutes"
     expect_analysis_error: bool = False
+    # The user's confirmation of the unit and exclusions, as given before a run in the app.
+    confirm_exclusions: bool = False
     expected_status: RunStatus | None = None
     expected_row_count_valid: int | None = None
     expected_exclusions: ExpectedExclusions | None = None

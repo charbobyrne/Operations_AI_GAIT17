@@ -131,6 +131,9 @@ class EvidencePackage(BaseModel):
     offered_utilization: float | None = None
     outlier_count: int = 0
     recording_step: float | None = None
+    # True when the user confirmed the unit and the exclusions before the run (the proposal's
+    # "after user approval"); the app's Run button requires it.
+    exclusions_confirmed: bool = False
     peak_offered_utilization: float | None = None
     simulation_inputs: list[SimulationInputSpec] = Field(default_factory=list, max_length=2)
 

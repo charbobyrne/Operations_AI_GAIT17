@@ -1,5 +1,31 @@
 # Operations AI development log
 
+## 2026-12-07 - P2 exclusion confirmation and the P4 feasibility test
+
+### Summary
+
+- **P2:**
+  - Before a run, the app lists the rows validation will exclude (up to 20, with file row and reason) and the counts. The Run button needs "I confirm the unit is … and the rows to exclude", keyed to the file, column and unit.
+  - The evidence records `exclusions_confirmed` with a known fact, and the data-quality summary says so.
+  - `run_e2e_demo.py` stops without `--confirm-exclusions` when rows would be excluded.
+- **P4:**
+  - New dataset `evaluation/datasets/packing_times_feasibility.csv` and evaluation case `packing_feasibility`.
+  - `scripts/check_feasibility_numbers.py` recomputes the numbers without importing the app.
+  - `app/evaluation/feasibility.py` and `scripts/run_planted_claim_check.py` give the Critic two planted unsupported claims in one call.
+  - The criteria and results are in `docs/P4_FEASIBILITY_TEST_2026-12-07.md`.
+- **First P4 attempt: FAIL on C7.** Two of three reports overstate a weak fit ("fitting a Gamma distribution best", "described by a Gamma distribution"); the fit-wording check and the Critic missed both. C1 to C6 passed, including the planted claims (both removed) and 11 of 11 independent numbers.
+
+### Validation
+
+- `python -m pytest` (all passed) and `python -m ruff check .`.
+- 3 live pipeline runs and 1 planted-claim Critic call, about $0.008.
+- **Fix:** the fit-wording patterns now catch "fitting/fits … best" and "are described/modeled by a … distribution", with "… among the tested candidates" exempt; the shared prompt rule says the same. Rescoring the saved live reports flags the two P4 sentences and three earlier ones.
+- **Second P4 attempt (same criteria):** PASS on all seven criteria in 3 runs and the planted-claim run, about $0.008. `python -m pytest` (256 passed) and `python -m ruff check .`.
+
+### Next work
+
+- T1 (model comparison).
+
 ## 2026-12-07 - Below-minimum warning in the report; dismissal check
 
 ### Summary

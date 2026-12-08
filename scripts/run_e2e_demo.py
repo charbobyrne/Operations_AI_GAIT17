@@ -9,6 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from app.ai.client import OpenAIClient
+from app.analysis.statistics import describe_exclusions, preview_exclusions
 from app.core.config import get_settings
 from app.core.models import OperationalInputs
 from app.data.csv_loader import load_csv
@@ -41,6 +42,11 @@ def parse_args() -> argparse.Namespace:
         help="Where the arrival rate and resources came from; the report words its caveat to match",
     )
     parser.add_argument(
+        "--confirm-exclusions",
+        action="store_true",
+        help="Confirm the unit and the rows validation excludes (required when any are excluded)",
+    )
+    parser.add_argument(
         "--offline",
         action="store_true",
         help="Use deterministic placeholders even when OPENAI_API_KEY is configured",
@@ -64,6 +70,14 @@ def main() -> int:
         return 2
 
     frame = load_csv(args.input.read_bytes())
+    summary, _ = preview_exclusions(frame, args.column)
+    print(
+        f"Rows: {len(frame)}; to analyze: {len(frame) - summary.total}; "
+        f"to exclude: {describe_exclusions(summary)}; unit: {args.unit}"
+    )
+    if summary.total and not args.confirm_exclusions:
+        print("Rows would be excluded. Review them, then rerun with --confirm-exclusions.")
+        return 2
     inputs = OperationalInputs(
         arrival_rate_per_hour=args.arrival_rate,
         resource_count=args.resources,
@@ -83,7 +97,14 @@ def main() -> int:
 
     print(f"Analyzing {len(frame)} rows from {args.input.name}...")
     print("Running deterministic demo stages..." if args.offline else "Calling the Interpreter and Critic OpenAI stages...")
-    result = run_pipeline(frame, args.column, args.unit, ai_client=client, inputs=inputs)
+    result = run_pipeline(
+        frame,
+        args.column,
+        args.unit,
+        ai_client=client,
+        inputs=inputs,
+        exclusions_confirmed=args.confirm_exclusions,
+    )
     if estimate is not None:
         record_pipeline_usage(estimate, result.usage, settings, completed=result.ai_completed)
 

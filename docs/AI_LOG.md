@@ -1,5 +1,24 @@
 # Operations AI assisted development log
 
+## 2026-12-07 - P2 exclusion confirmation and the P4 feasibility test
+
+- **Assistant or tool:** Claude Code (Claude Opus 5.5) development agent.
+- **Objective:** Add the proposal's user approval of exclusions (P2), then run the proposal's feasibility test (P4) against criteria fixed before the runs.
+- **AI contribution:**
+  - implemented the approval step, the feasibility dataset and case, the independent number check, the planted-claim Critic check and the tests;
+  - wrote the criteria before the live runs;
+  - read every AI sentence of the three reports and recorded the verdict.
+- **Decisions influenced:**
+  - The planted claims use neutral IDs, so the Critic is not told what to look for.
+  - The independent check imports nothing from the app.
+  - A caution alone does not count as catching a claim.
+  - The first attempt is recorded as a failure rather than rerun until it passes.
+- **Files affected:** `app/analysis/statistics.py`, `app/core/models.py`, `app/orchestration/pipeline.py`, `app/core/report_builder.py`, `app/evaluation/cases.py`, `app/evaluation/scorecard.py`, `app/evaluation/feasibility.py`, `ui/streamlit_app.py`, `scripts/run_e2e_demo.py`, `scripts/build_evaluation_set.py`, `scripts/check_feasibility_numbers.py`, `scripts/run_planted_claim_check.py`, `evaluation/cases.json`, the new dataset, tests, the P4 doc and both logs.
+- **Verification:** the automated tests and Ruff, offline (fake clients only); the independent recomputation; the scorer and a manual reading of the live reports.
+- **Product OpenAI API usage:** Yes, in two attempts. Each had 3 bounded pipeline runs of two calls and 1 Critic call, on gpt-4.1-mini, with no retries. The first used 15,332 input and 1,223 output tokens; the second used 15,471 input and 1,273 output tokens; about $0.016 in total.
+- **Outcome:** the first attempt failed on C7 (overstated fit wording that code and the Critic missed). After the pattern and prompt fix, the second attempt passed every criterion.
+- **Human follow-up:** None for P4; T1 is next.
+
 ## 2026-12-07 - Below-minimum warning in the report; dismissal check
 
 - **Assistant or tool:** Claude Code (Claude Opus 5.5) development agent.

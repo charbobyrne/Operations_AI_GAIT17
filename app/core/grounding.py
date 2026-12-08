@@ -35,6 +35,7 @@ STRENGTH_ORDER = [
 # well. A phrase is skipped when a negation ("no", "not", "never", "without", "n't") appears in
 # the few words before it within the same clause, so qualifications such as "no strong evidence
 # against" or "do not follow a confirmed distribution" are not flagged.
+AMONG_TESTED = r"(?!\s+(?:\w+\s+){0,2}among\s+(?:the\s+)?(?:\w+\s+)?(?:tested|candidates?|fits)\b)"
 FIT_OVERCLAIM_PATTERNS = [
     r"\bstrong(?:ly)?\s+(?:\w+\s+)?(?:fit|fits|support|evidence)\b",
     (
@@ -45,10 +46,19 @@ FIT_OVERCLAIM_PATTERNS = [
     r"\b(?:mostly|closely|clearly|well|nicely|perfectly)\s+fit(?:s|ted|ting)?\b",
     r"\bfit(?:s|ted)?\s+(?:the\s+data\s+)?(?:very\s+)?(?:well|closely)\b",
     # "the data fit a lognormal distribution", "durations follow a gamma distribution".
-    r"\b(?:fits?|follows?|followed)\s+(?:a|an|the)\s+(?:\w+\s+)?distribution\b",
+    r"\b(?:fits?|follows?|followed)\s+(?:a|an|the)\s+(?:\w+\s+)?distribution\b" + AMONG_TESTED,
     r"\bis\s+(?:\w+\s+)?distributed\b",
     # "best fitting", "the best fit": the leading candidate is only the best of those tested.
-    r"\bbest[\s-]+fit(?:s|ted|ting)?\b",
+    # "Best ... among the tested candidates" states only the ranking, so it is not matched.
+    r"\bbest[\s-]+fit(?:s|ted|ting)?\b" + AMONG_TESTED,
+    # "fitting a Gamma distribution best", "fits the data best" (P4 run 1).
+    r"\bfit(?:s|ted|ting)?\s+(?:(?:a|an|the)\s+)?(?:\w+\s+){0,2}best\b" + AMONG_TESTED,
+    # "durations are described by a Gamma distribution" (P4 run 3). "Could be modeled by" is a
+    # suggestion and is not matched; "are described by" asserts the process distribution.
+    (
+        r"\b(?:is|are|was|were)\s+(?:best\s+|well\s+)?(?:described|modell?ed|characteri[sz]ed|"
+        r"explained)\s+by\s+(?:a|an|the)\s+(?:\w+\s+)?distribution\b"
+    ),
 ]
 NEGATION = re.compile(r"\b(?:no|not|never|without)\b|n't\b", re.IGNORECASE)
 NEGATION_WINDOW_WORDS = 4

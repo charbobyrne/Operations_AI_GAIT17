@@ -9,6 +9,14 @@ def find_button(app: AppTest, label: str):
     return next(button for button in app.button if button.label == label)
 
 
+def exclusion_box(app: AppTest):
+    return next(box for box in app.checkbox if box.label.startswith("I confirm the unit is"))
+
+
+def confirm_exclusions(app: AppTest) -> None:
+    exclusion_box(app).check().run()
+
+
 def test_guided_offline_flow() -> None:
     app = AppTest.from_file(APP_PATH, default_timeout=10).run()
 
@@ -23,6 +31,7 @@ def test_guided_offline_flow() -> None:
     assert app.selectbox[0].value == "handle_seconds"
     assert app.selectbox[2].value == "Offline"
 
+    confirm_exclusions(app)
     find_button(app, "Run analysis").click().run()
 
     assert not app.exception
@@ -49,6 +58,7 @@ def test_guided_offline_flow() -> None:
     ]
     find_button(app, "Open Executive view").click().run()
     assert len(app.session_state.chat_transcript) == 1
+    confirm_exclusions(app)
     find_button(app, "Run analysis").click().run()
     assert app.session_state.active_section is None
     assert app.session_state.chat_transcript == []
@@ -87,6 +97,9 @@ def test_openai_run_requires_token_allowance_approval(monkeypatch) -> None:
         assert approval.value is False
 
         approval.check().run()
+        # Approving the tokens is not enough: the exclusions need their own confirmation.
+        assert find_button(app, "Run analysis").disabled is True
+        confirm_exclusions(app)
         assert find_button(app, "Run analysis").disabled is False
 
         app.selectbox[1].select("minutes").run()
@@ -172,6 +185,7 @@ def test_quick_fill_sets_both_inputs_and_clears_them() -> None:
     assert app.session_state.resource_count_input == 5
     assert next(box for box in app.selectbox if box.label == "Quick fill").value.startswith("Fill")
 
+    confirm_exclusions(app)
     find_button(app, "Run analysis").click().run()
     inputs = app.session_state.pipeline_result.evidence.operational_inputs
     assert (inputs.arrival_rate_per_hour, inputs.resource_count) == (60.0, 5)
@@ -190,6 +204,7 @@ def test_simulation_input_card_shows_copy_ready_expressions() -> None:
     app = AppTest.from_file(APP_PATH, default_timeout=10).run()
     find_button(app, "Analysis workspace").click().run()
     find_button(app, "Start workspace").click().run()
+    confirm_exclusions(app)
     find_button(app, "Run analysis").click().run()
 
     find_button(app, "Open Simulation input").click().run()
@@ -201,3 +216,26 @@ def test_simulation_input_card_shows_copy_ready_expressions() -> None:
     assert any(leader.numpy in block and "default_rng" in block for block in shown)
     # The sample has no arrival rate or resources, so the card must not say it is ready.
     assert any("Not ready for simulation input" in item.value for item in app.warning)
+
+
+def test_run_needs_the_exclusions_confirmed_and_records_it() -> None:
+    app = AppTest.from_file(APP_PATH, default_timeout=10).run()
+    find_button(app, "Analysis workspace").click().run()
+    find_button(app, "Start workspace").click().run()
+
+    assert find_button(app, "Run analysis").disabled is True
+    assert any("105 of 800 rows will be excluded" in item.value for item in app.warning)
+    assert exclusion_box(app).label == "I confirm the unit is seconds and the rows to exclude"
+
+    confirm_exclusions(app)
+    assert find_button(app, "Run analysis").disabled is False
+    # A different unit needs a new confirmation.
+    app.selectbox[1].select("minutes").run()
+    assert exclusion_box(app).value is False
+    assert find_button(app, "Run analysis").disabled is True
+
+    confirm_exclusions(app)
+    find_button(app, "Run analysis").click().run()
+    evidence = app.session_state.pipeline_result.evidence
+    assert evidence.exclusions_confirmed is True
+    assert any(fact.startswith("Before the run, the user confirmed") for fact in evidence.known_facts)

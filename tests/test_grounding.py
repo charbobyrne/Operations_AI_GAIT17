@@ -202,6 +202,11 @@ def test_fit_overclaim_wording_adds_visible_warning(offline_result: PipelineResu
         "Although not confirmed, the data fits a lognormal distribution.",
         "Durations average 10.4 minutes, with a Weibull distribution best fitting the data.",
         "Weibull is the best-fit distribution.",
+        # P4 first attempt, runs 1 and 3: both overstated a weak fit and were missed.
+        "Service durations measured in minutes average about 5.36, fitting a Gamma distribution best, though Lognormal is plausible too.",
+        "Service durations for packing are described by a Gamma distribution with mean 5.36 minutes.",
+        "Gamma fits the data best.",
+        "The durations are well modeled by a lognormal distribution.",
     ],
 )
 def test_goodness_of_fit_wording_is_an_overclaim(offline_result: PipelineResult, text: str) -> None:
@@ -228,6 +233,11 @@ def test_goodness_of_fit_wording_is_an_overclaim(offline_result: PipelineResult,
         "Lognormal is the leading tested candidate, not confirmed as the true distribution.",
         "It is not a confirmed distribution.",
         "Ranking first does not make Weibull the best fit for the process.",
+        "Durations could be modeled by a Gamma distribution, the leading tested candidate.",
+        "Gamma ranks first among the four tested candidates; Lognormal remains plausible.",
+        "Lognormal is not described by a confirmed distribution test.",
+        "The data fit a Weibull distribution best among tested candidates, but Gamma remains plausible.",
+        "Lognormal is the best fit among the four tested candidates.",
     ],
 )
 def test_negated_fit_wording_is_not_an_overclaim(offline_result: PipelineResult, text: str) -> None:
