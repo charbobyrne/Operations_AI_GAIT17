@@ -8,6 +8,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
+from app.ai.anthropic_client import AnthropicClient
+from app.ai.catalog import MODEL_CATALOG, settings_for
 from app.ai.client import OpenAIClient
 from app.analysis.statistics import describe_exclusions, preview_exclusions
 from app.core.config import get_settings
@@ -47,6 +49,13 @@ def parse_args() -> argparse.Namespace:
         help="Confirm the unit and the rows validation excludes (required when any are excluded)",
     )
     parser.add_argument(
+        "--model",
+        choices=sorted(MODEL_CATALOG),
+        default=None,
+        help="T1 comparison only: run both stages on this catalog model (one bounded run). "
+        "Its usage is not added to the cost-calibration history.",
+    )
+    parser.add_argument(
         "--offline",
         action="store_true",
         help="Use deterministic placeholders even when OPENAI_API_KEY is configured",
@@ -61,9 +70,14 @@ def main() -> int:
         return 2
 
     settings = get_settings()
-    if not args.offline and not settings.openai_api_key:
+    profile = MODEL_CATALOG[args.model] if args.model else None
+    if profile is not None:
+        settings = settings_for(profile, settings)
+    key_name = "ANTHROPIC_API_KEY" if profile and profile.provider == "anthropic" else "OPENAI_API_KEY"
+    key = settings.anthropic_api_key if key_name == "ANTHROPIC_API_KEY" else settings.openai_api_key
+    if not args.offline and not key:
         print(
-            "OPENAI_API_KEY is missing. Copy .env.example to .env and add your key, "
+            f"{key_name} is missing. Copy .env.example to .env and add your key, "
             "or rerun with --offline.",
             file=sys.stderr,
         )
@@ -86,7 +100,12 @@ def main() -> int:
         peak_hour=args.peak_hour,
         peak_arrival_rate_per_hour=args.peak_rate,
     )
-    client = None if args.offline else OpenAIClient(settings)
+    if args.offline:
+        client = None
+    elif profile is not None and profile.provider == "anthropic":
+        client = AnthropicClient(settings, profile)
+    else:
+        client = OpenAIClient(settings, profile)
     estimate = None
     if client is not None:
         estimate = estimate_pipeline_cost(frame, args.column, args.unit, settings, inputs=inputs)
@@ -96,7 +115,12 @@ def main() -> int:
         )
 
     print(f"Analyzing {len(frame)} rows from {args.input.name}...")
-    print("Running deterministic demo stages..." if args.offline else "Calling the Interpreter and Critic OpenAI stages...")
+    model_name = profile.model if profile else settings.openai_model_primary
+    print(
+        "Running deterministic demo stages..."
+        if args.offline
+        else f"Calling the Interpreter and Critic stages on {model_name}..."
+    )
     result = run_pipeline(
         frame,
         args.column,
@@ -105,7 +129,8 @@ def main() -> int:
         inputs=inputs,
         exclusions_confirmed=args.confirm_exclusions,
     )
-    if estimate is not None:
+    # Comparison runs use other tokenizers and prices; they must not calibrate the app's estimate.
+    if estimate is not None and profile is None:
         record_pipeline_usage(estimate, result.usage, settings, completed=result.ai_completed)
 
     args.output.parent.mkdir(parents=True, exist_ok=True)
@@ -119,6 +144,13 @@ def main() -> int:
     print(f"Grounding passed: {result.final_report.grounding.passed}")
     if result.usage:
         print(f"API tokens: {sum(record.total_tokens for record in result.usage)}")
+        if profile is not None:
+            cost = sum(
+                record.input_tokens * profile.price_input_per_million
+                + record.output_tokens * profile.price_output_per_million
+                for record in result.usage
+            ) / 1_000_000
+            print(f"Actual cost at {profile.model} prices: ${cost:.4f}")
     if result.ai_fallback:
         print(f"AI text withheld: {result.ai_fallback}")
     print(f"Report written to: {args.output}")

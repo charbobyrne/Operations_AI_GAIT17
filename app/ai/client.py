@@ -17,6 +17,13 @@ class AIOutputError(RuntimeError):
     """Raised when a model reply is cut off or does not match the stage schema."""
 
 
+def describe_json_error(error: json.JSONDecodeError, text: str, parts: int = 1) -> str:
+    """Where a reply stopped being JSON, without quoting the model's text."""
+
+    detail = f"{error.msg} at character {error.pos} of {len(text)}"
+    return f"{detail}, in {parts} text parts" if parts > 1 else detail
+
+
 def describe_validation_errors(error: ValidationError, limit: int = 3) -> str:
     """Field locations and messages only; never echoes the model's reply text."""
 
@@ -51,10 +58,16 @@ class OpenAIClient:
     schema validation, so spent tokens are never hidden. Failures are raised, never retried.
     """
 
-    def __init__(self, settings: Settings) -> None:
+    def __init__(self, settings: Settings, profile=None) -> None:
+        """`profile` (an app.ai.catalog.ModelProfile) picks a comparison model and its reasoning
+        setting; without it, the configured models are used with no reasoning parameter."""
+
         if not settings.openai_api_key:
             raise ValueError("OPENAI_API_KEY is not configured.")
+        if profile is not None and profile.provider != "openai":
+            raise ValueError(f"{profile.model} is not an OpenAI model.")
         self.settings = settings
+        self.profile = profile
         self.client = OpenAI(
             api_key=settings.openai_api_key,
             timeout=settings.openai_timeout_seconds,
@@ -86,17 +99,24 @@ class OpenAIClient:
                 f"({len(payload)} > {self.settings.openai_max_input_characters} characters)."
             )
 
-        model = self.settings.openai_model_critic if critic else self.settings.openai_model_primary
+        profile = getattr(self, "profile", None)
+        if profile is not None:
+            model = profile.model
+        else:
+            model = self.settings.openai_model_critic if critic else self.settings.openai_model_primary
+        arguments = {
+            "model": model,
+            "instructions": instructions,
+            "input": payload,
+            "text": {"format": type_to_text_format_param(response_type)},
+            "max_output_tokens": self.settings.openai_max_output_tokens,
+        }
+        if profile is not None and profile.reasoning_effort:
+            arguments["reasoning"] = {"effort": profile.reasoning_effort}
         self.call_count += 1
         started = time.perf_counter()
         try:
-            response = self.client.responses.create(
-                model=model,
-                instructions=instructions,
-                input=payload,
-                text={"format": type_to_text_format_param(response_type)},
-                max_output_tokens=self.settings.openai_max_output_tokens,
-            )
+            response = self.client.responses.create(**arguments)
         except APITimeoutError as error:
             raise AIOutputError(
                 f"The {task} stage did not answer within the "
@@ -116,11 +136,19 @@ class OpenAIClient:
                 )
             raise AIOutputError(f"The {task} stage returned an incomplete reply ({reason}).")
 
+        text = response.output_text
         try:
-            data = json.loads(response.output_text)
+            data = json.loads(text)
         except json.JSONDecodeError as error:
+            parts = sum(
+                getattr(content, "type", None) == "output_text"
+                for item in getattr(response, "output", None) or []
+                if getattr(item, "type", None) == "message"
+                for content in getattr(item, "content", None) or []
+            )
             raise AIOutputError(
-                f"The {task} stage returned a reply that is not valid JSON. The run was stopped."
+                f"The {task} stage returned a reply that is not valid JSON "
+                f"({describe_json_error(error, text, parts)}). The run was stopped."
             ) from error
         if prepare is not None and isinstance(data, dict):
             data = prepare(data)

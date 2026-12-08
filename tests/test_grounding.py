@@ -238,6 +238,12 @@ def test_goodness_of_fit_wording_is_an_overclaim(offline_result: PipelineResult,
         "Lognormal is not described by a confirmed distribution test.",
         "The data fit a Weibull distribution best among tested candidates, but Gamma remains plausible.",
         "Lognormal is the best fit among the four tested candidates.",
+        # Seen in T1 (Claude Haiku): a contrast that denies the claim, wrongly flagged before.
+        (
+            "Gamma ranks first among 4 tested candidates by AIC, with moderate support, so it is "
+            "the leading tested candidate rather than a confirmed distribution."
+        ),
+        "Treat Gamma as the leading tested candidate instead of a confirmed distribution.",
     ],
 )
 def test_negated_fit_wording_is_not_an_overclaim(offline_result: PipelineResult, text: str) -> None:
@@ -247,6 +253,23 @@ def test_negated_fit_wording_is_not_an_overclaim(offline_result: PipelineResult,
 
     assert find_fit_overclaims(report) == []
     assert not any("Fit wording overstates" in w for w in enforce(offline_result, report).warnings)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Gamma is the confirmed distribution rather than Weibull.",
+        "Use the confirmed distribution instead of the empirical data.",
+    ],
+)
+def test_contrast_after_the_claim_does_not_hide_an_overclaim(
+    offline_result: PipelineResult, text: str
+) -> None:
+    from app.core.grounding import find_fit_overclaims
+
+    report = with_changes(offline_result.final_report, executive_summary=text)
+
+    assert find_fit_overclaims(report) != []
 
 
 def test_scorer_ignores_grounding_warnings_that_quote_model_text(

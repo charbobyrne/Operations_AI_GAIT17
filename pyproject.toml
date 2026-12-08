@@ -9,6 +9,7 @@ description = "Grounded operations data analysis and AI interpretation"
 requires-python = ">=3.11"
 dependencies = [
   "altair>=5.5,<7",
+  "anthropic>=1.17,<2",
   "fastapi>=0.115,<1",
   "openai>=1.60,<3",
   "pandas>=2.2,<3",

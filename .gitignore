@@ -19,3 +19,4 @@ build/
 Thumbs.db
 output/*.json
 output/*.jsonl
+output/t1/

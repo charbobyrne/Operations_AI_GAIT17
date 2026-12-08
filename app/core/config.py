@@ -8,6 +8,9 @@ class Settings(BaseSettings):
     """Runtime configuration loaded from environment variables or a local .env file."""
 
     openai_api_key: str = ""
+    # Used only by the T1 model comparison. Claude calls share the openai_* limits below: calls per
+    # run, input size, output tokens, and timeout.
+    anthropic_api_key: str = ""
     openai_model_primary: str = "gpt-4.1-mini"
     openai_model_critic: str = "gpt-4.1-mini"
     openai_timeout_seconds: float = Field(default=60, gt=0, le=60)

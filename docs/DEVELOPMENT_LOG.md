@@ -1,5 +1,87 @@
 # Operations AI development log
 
+## 2026-12-07 - "rather than" and "instead of" count as negations
+
+### Changed
+
+- `app/core/grounding.py`: `NEGATION` also matches "rather than" and "instead of", so a sentence
+  such as "the leading tested candidate rather than a confirmed distribution" is no longer flagged
+  as a fit overclaim. Found in a T1 Claude Haiku run, where the app showed a needless warning.
+- A contrast placed after a claim ("Gamma is the confirmed distribution rather than Weibull") is
+  still flagged, because only the words before a matched phrase are checked.
+
+### Validation
+
+- 4 new tests in `tests/test_grounding.py` (two negated, two still flagged).
+- `python -m pytest`: 284 passed. `python -m ruff check .`: clean.
+- Rescored T1 runs offline: Claude Haiku now passes all checks on 15 of 15 runs (was 14).
+
+### Next work
+
+- None for this fix.
+
+## 2026-12-07 - T1 rounds 2 and 3, rates with intervals, and the chart
+
+### Added
+
+- `app/evaluation/comparison.py`: rounds read from file names (`__r2`, `__r3`), failure labels, the
+  95% Wilson interval, per-model summaries; `--json` on the summarizer.
+- `docs/T1_MODEL_COMPARISON_CHART.html`: completion rate against cost per run, with interval bars,
+  hover details and a table view.
+- 70 more live runs (two rounds of all 7 models), each started as its own command; no client or
+  prompt change between rounds. Cost $1.04; T1 total $1.53.
+
+### Results
+
+- 15 runs per model: gpt-4.1-mini, terra, sol and Opus 15/15; Sonnet 13/15; Haiku 11/15; luna 10/15.
+- luna's failures were replies in two text parts that `output_text` joins; terra's wrong removals
+  repeated; recommendation stays gpt-6.2-sol.
+- The negation check does not know "rather than" and flagged a correct Haiku sentence.
+
+### Validation
+
+- `python -m pytest`: 280 passed. `python -m ruff check .`: clean.
+
+### Next work
+
+- Add "rather than" to the negation cues, with a test.
+- Optional T1b: read luna's text parts separately; give the Claude adapter its own length handling.
+
+## 2026-12-07 - T1 model comparison: Claude adapter and 35 bounded runs
+
+### Added
+
+- `app/ai/catalog.py`: seven comparison models (four OpenAI, three Claude) with list prices and
+  reasoning or thinking settings; `settings_for` reprices without touching any safety limit.
+- `app/ai/anthropic_client.py`: a Claude client under the same limits as OpenAI (3 calls per run,
+  20,000 input characters, 1,000 output tokens, 60-second timeout, `max_retries=0`, no fallback
+  model). A refusal, truncation, invalid JSON or schema mismatch stops the stage.
+- `OpenAIClient` takes an optional profile (model plus reasoning effort). Both clients now say where
+  JSON parsing stopped and how many text parts the reply had, without quoting it.
+- `anthropic_api_key` setting, `ANTHROPIC_API_KEY=` in `.env.example`, `anthropic>=1.17,<2` dependency.
+- `scripts/run_e2e_demo.py --model`; comparison runs are kept out of the cost-calibration history.
+- `app/evaluation/comparison.py` and `scripts/summarize_model_comparison.py`: offline scoring.
+- `docs/T1_MODEL_COMPARISON_2026-12-07.md`: criteria written before the runs, then the results.
+
+### Results
+
+- gpt-4.1-mini shuts down on 2027-01-14. Qualifiers: gpt-6.1-terra, gpt-6.2-sol, claude-opus-5-5.
+  The rule picks terra, but its Critic removed correct text in 2 of 5 runs; gpt-6.2-sol is
+  recommended (about $0.015 a run). Team decision pending.
+- gpt-6-luna failed on invalid JSON in 3 of 5 runs; Claude Haiku and Sonnet broke length limits in
+  2 of 5 each, because the Anthropic schema transform does not enforce `maxLength`.
+- No cost-safety limit was raised. Total live cost: about $0.50 for 35 runs.
+
+### Validation
+
+- `python -m pytest`: 278 passed (22 new, offline fake SDKs). `python -m ruff check .`: clean.
+
+### Next work
+
+- Team picks the replacement model; run the full evaluation set and the P4 test on it, then switch
+  the default before 2027-01-14.
+- Optional: one diagnostic gpt-6-luna run to tell a model fault from a text-joining fault.
+
 ## 2026-12-07 - P2 exclusion confirmation and the P4 feasibility test
 
 ### Summary

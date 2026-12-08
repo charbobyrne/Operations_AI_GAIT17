@@ -1,5 +1,57 @@
 # Operations AI assisted development log
 
+## 2026-12-07 - Contrast words in the negation check
+
+- **Assistant or tool:** Claude Code (Claude Opus 5.5) development agent.
+- **Objective:** Stop the fit-overclaim check flagging sentences that deny the claim with "rather than".
+- **AI contribution:** found the false alarm while reading T1 results, added "rather than" and
+  "instead of" to the negation words, and added tests for both directions.
+- **Decisions influenced:** a contrast only counts when it comes before the claim, so a real
+  overclaim followed by "rather than" is still caught.
+- **Files affected:** `app/core/grounding.py`, `tests/test_grounding.py`, both logs.
+- **Verification:** 284 offline tests and ruff; saved T1 runs rescored offline.
+- **Product API usage:** None. No model was called.
+- **Human follow-up:** none.
+
+## 2026-12-07 - T1 rounds 2 and 3 and the chart
+
+- **Assistant or tool:** Claude Code (Claude Opus 5.5) development agent.
+- **Objective:** Collect enough runs to compare failure rates fairly, then chart reliability against cost.
+- **AI contribution:** advised rerunning every model rather than only those that failed; added
+  rounds and confidence intervals to offline scoring; ran 70 single runs; read removals by eye;
+  built and checked the chart (validated colors, no label collisions, tooltip and table view).
+- **Decisions influenced:** failures kept as data; no code change between rounds; luna's cause
+  reported as likely, not proven, for runs without the diagnostic.
+- **Files affected:** `app/evaluation/comparison.py`, `scripts/summarize_model_comparison.py`,
+  `tests/test_model_comparison.py`, `docs/T1_MODEL_COMPARISON_2026-12-07.md`,
+  `docs/T1_MODEL_COMPARISON_CHART.html`, both logs.
+- **Verification:** 280 offline tests and ruff; chart checked in the browser.
+- **Product API usage:** Yes. 70 runs: OpenAI about $0.25, Anthropic (developer's own key) about
+  $0.78; at most two calls per run, no retries. Development-assistant usage is separate.
+- **Human follow-up:** team chooses the replacement model.
+
+## 2026-12-07 - T1 model comparison
+
+- **Assistant or tool:** Claude Code (Claude Opus 5.5) development agent.
+- **Objective:** Compare the current model with cheaper and stronger OpenAI and Anthropic models
+  under identical limits, ahead of the gpt-4.1-mini shutdown on 2027-01-14.
+- **AI contribution:** built the model catalog, the bounded Claude client, the `--model` option,
+  offline scoring and tests; wrote the criteria before the runs; started each of the 35 runs as its
+  own command; read the Critic issues by eye; wrote the results.
+- **Decisions influenced:** keep the 1,000-token cap for reasoning models; no server-side refusal
+  fallback; failures recorded rather than rerun; comparison runs kept out of cost calibration;
+  gpt-6.2-sol recommended over the rule's pick (gpt-6.1-terra) because terra's Critic removed
+  correct text.
+- **Files affected:** `app/ai/catalog.py`, `app/ai/anthropic_client.py`, `app/ai/client.py`,
+  `app/core/config.py`, `.env.example`, `pyproject.toml`, `scripts/run_e2e_demo.py`,
+  `app/evaluation/comparison.py`, `scripts/summarize_model_comparison.py`,
+  `tests/test_model_comparison.py`, `docs/T1_MODEL_COMPARISON_2026-12-07.md`, both logs.
+- **Verification:** 278 offline tests and ruff; 35 manually started single runs scored by code.
+- **Product API usage:** Yes. OpenAI: 20 runs, about $0.13. Anthropic (the developer's own key,
+  added to `.env` by the developer): 15 runs, about $0.37. Every run was one bounded pipeline run
+  of at most two calls, with no retries. Development-assistant usage is separate from these.
+- **Human follow-up:** the team chooses the replacement model before the default is changed.
+
 ## 2026-12-07 - P2 exclusion confirmation and the P4 feasibility test
 
 - **Assistant or tool:** Claude Code (Claude Opus 5.5) development agent.

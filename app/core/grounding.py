@@ -32,7 +32,8 @@ STRENGTH_ORDER = [
 ]
 
 # Wording that presents a candidate distribution as confirmed, strongly supported, or as fitting
-# well. A phrase is skipped when a negation ("no", "not", "never", "without", "n't") appears in
+# well. A phrase is skipped when a negation ("no", "not", "never", "without", "n't", or the
+# contrasts "rather than" and "instead of", which deny what follows them) appears in
 # the few words before it within the same clause, so qualifications such as "no strong evidence
 # against" or "do not follow a confirmed distribution" are not flagged.
 AMONG_TESTED = r"(?!\s+(?:\w+\s+){0,2}among\s+(?:the\s+)?(?:\w+\s+)?(?:tested|candidates?|fits)\b)"
@@ -60,7 +61,9 @@ FIT_OVERCLAIM_PATTERNS = [
         r"explained)\s+by\s+(?:a|an|the)\s+(?:\w+\s+)?distribution\b"
     ),
 ]
-NEGATION = re.compile(r"\b(?:no|not|never|without)\b|n't\b", re.IGNORECASE)
+NEGATION = re.compile(
+    r"\b(?:no|not|never|without|rather\s+than|instead\s+of)\b|n't\b", re.IGNORECASE
+)
 NEGATION_WINDOW_WORDS = 4
 
 
