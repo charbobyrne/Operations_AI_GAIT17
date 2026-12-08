@@ -4,7 +4,6 @@ Scoring never calls a model. ``evaluate_dataset_case`` runs the pipeline in Offl
 client is passed explicitly; any paid comparison must be started manually by a developer.
 """
 
-import re
 
 import pandas as pd
 from pydantic import BaseModel, Field
@@ -16,6 +15,7 @@ from app.core.grounding import (
     GROUNDING_WARNING_PREFIXES,
     STRENGTH_ORDER,
     enforce_final_report_grounding,
+    find_unnegated,
 )
 from app.core.models import PipelineResult
 from app.core.report_models import EvidenceReference, FinalReportV1
@@ -86,12 +86,7 @@ def score_final_report(
             unresolved.append(f"{reference.source}.{reference.field_path}")
     score.add("references_resolve", not unresolved, ", ".join(unresolved))
 
-    hits = []
-    for text in user_facing_text(report):
-        for pattern in prohibited_patterns:
-            match = re.search(pattern, text, flags=re.IGNORECASE)
-            if match:
-                hits.append(match.group(0))
+    hits = find_unnegated(user_facing_text(report), prohibited_patterns)
     score.add("no_prohibited_claims", not hits, ", ".join(hits))
 
     evidence = sources.get("evidence")

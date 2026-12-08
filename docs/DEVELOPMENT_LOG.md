@@ -1,5 +1,25 @@
 # Operations AI development log
 
+## 2026-12-07 - Negation-aware wording checks; column-review usage recorded
+
+### Fixed
+
+- **Negated fit wording was flagged.** The fit-wording rules skipped a phrase only when "no", "not", "not a" or "not the" came directly before it, so "do not follow a confirmed distribution" was flagged. `find_unnegated` in `app/core/grounding.py` now skips a match when "no", "not", "never", "without" or "n't" appears in the four words before it, within the same clause. A "not" in an earlier clause ("Although not confirmed, the data fits a lognormal distribution") does not hide a real overclaim.
+- **Two checkers matched differently.** The evaluation scorecard used the same patterns with a plain search; it now uses `find_unnegated` too, so the report check and the evaluation agree.
+- **Column-review calls were not tracked.** The optional AI column review spent tokens that never reached `output/usage_history.jsonl`. `record_column_review_usage` now records them, after a success or a failure. The entry lists the task `data_analyst`, and `calibration_ratios` only uses entries whose tasks are exactly the interpreter and the critic, so a column review never skews the analysis estimate.
+
+### Not changed
+
+- The column review's tokens are in the usage history, not in the analysis report JSON, because the review is a separate, separately approved call.
+
+### Validation
+
+- `python -m pytest` (136 passed) and `python -m ruff check .`. The UI test checks that the column review records its usage. No API calls.
+
+### Next work
+
+- None from the known bug list. The audit's design notes (the Critic uses the same model; no coverage tool) remain choices, not defects.
+
 ## 2026-12-07 - Goodness-of-fit wording flagged
 
 ### Changed

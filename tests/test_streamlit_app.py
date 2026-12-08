@@ -98,12 +98,20 @@ def test_openai_run_requires_token_allowance_approval(monkeypatch) -> None:
 def test_column_review_needs_approval_and_applies_suggestions(monkeypatch) -> None:
     from app.core.ai_contracts import ColumnReviewV1
     from app.core.config import get_settings
+    from app.core.models import AIUsageRecord
     from app.orchestration import pipeline
 
     calls = []
 
+    recorded = []
+
     def fake_review(frame, client, note=""):
         calls.append(note)
+        client.usage_records.append(
+            AIUsageRecord(
+                task="data_analyst", model="fake", input_tokens=900, output_tokens=200, total_tokens=1_100
+            )
+        )
         return (
             ColumnReviewV1(
                 duration_column="wait_seconds",
@@ -116,6 +124,11 @@ def test_column_review_needs_approval_and_applies_suggestions(monkeypatch) -> No
 
     monkeypatch.setenv("OPENAI_API_KEY", "test-key-not-used")
     monkeypatch.setattr(pipeline, "review_columns", fake_review)
+    monkeypatch.setattr(
+        pipeline,
+        "record_column_review_usage",
+        lambda frame, usage, settings, note="", completed=False: recorded.append((len(usage), completed)),
+    )
     get_settings.cache_clear()
     try:
         app = AppTest.from_file(APP_PATH, default_timeout=10).run()
@@ -127,6 +140,7 @@ def test_column_review_needs_approval_and_applies_suggestions(monkeypatch) -> No
         next(box for box in app.checkbox if "column review" in box.label).check().run()
         find_button(app, "Review columns with AI").click().run()
         assert calls == [""]
+        assert recorded == [(1, True)]
 
         find_button(app, "Apply suggestions").click().run()
 

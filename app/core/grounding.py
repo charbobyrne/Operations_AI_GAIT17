@@ -31,24 +31,46 @@ STRENGTH_ORDER = [
     EvidenceStrength.STRONG,
 ]
 
-# Wording that presents a candidate distribution as confirmed or strongly supported.
-# Negated phrases such as "no strong evidence against" or "not a confirmed distribution" are
-# correct qualifications, so the lookbehinds skip them.
-_NOT_NEGATED = r"(?<!\bno )(?<!\bnot )(?<!\bnot a )(?<!\bnot an )(?<!\bnot the )"
+# Wording that presents a candidate distribution as confirmed, strongly supported, or as fitting
+# well. A phrase is skipped when a negation ("no", "not", "never", "without", "n't") appears in
+# the few words before it within the same clause, so qualifications such as "no strong evidence
+# against" or "do not follow a confirmed distribution" are not flagged.
 FIT_OVERCLAIM_PATTERNS = [
-    _NOT_NEGATED + r"\bstrong(?:ly)?\s+(?:\w+\s+)?(?:fit|fits|support|evidence)\b",
+    r"\bstrong(?:ly)?\s+(?:\w+\s+)?(?:fit|fits|support|evidence)\b",
     (
-        _NOT_NEGATED
-        + r"\b(?:confirm(?:s|ed)?|prove[sn]?|proven)\s+(?:that\s+)?(?:a|an|the)?\s*(?:\w+\s+)?"
+        r"\b(?:confirm(?:s|ed)?|prove[sn]?|proven)\s+(?:that\s+)?(?:a|an|the)?\s*(?:\w+\s+)?"
         r"(?:fit|distribution)\b"
     ),
     # "mostly fits", "fits well", "closely fitted": a ranking does not show how well data fit.
-    _NOT_NEGATED + r"\b(?:mostly|closely|clearly|well|nicely|perfectly)\s+fit(?:s|ted|ting)?\b",
-    _NOT_NEGATED + r"\bfit(?:s|ted)?\s+(?:the\s+data\s+)?(?:very\s+)?(?:well|closely)\b",
+    r"\b(?:mostly|closely|clearly|well|nicely|perfectly)\s+fit(?:s|ted|ting)?\b",
+    r"\bfit(?:s|ted)?\s+(?:the\s+data\s+)?(?:very\s+)?(?:well|closely)\b",
     # "the data fit a lognormal distribution", "durations follow a gamma distribution".
-    _NOT_NEGATED + r"\b(?:fits?|follows?|followed)\s+(?:a|an|the)\s+(?:\w+\s+)?distribution\b",
-    _NOT_NEGATED + r"\bis\s+(?:\w+\s+)?distributed\b",
+    r"\b(?:fits?|follows?|followed)\s+(?:a|an|the)\s+(?:\w+\s+)?distribution\b",
+    r"\bis\s+(?:\w+\s+)?distributed\b",
 ]
+NEGATION = re.compile(r"\b(?:no|not|never|without)\b|n't\b", re.IGNORECASE)
+NEGATION_WINDOW_WORDS = 4
+
+
+def _is_negated(text: str, start: int) -> bool:
+    """True when a negation sits in the few words before `start`, in the same clause."""
+
+    clause = re.split(r"[.;:,!?]", text[:start])[-1]
+    return bool(NEGATION.search(" ".join(clause.split()[-NEGATION_WINDOW_WORDS:])))
+
+
+def find_unnegated(texts: list[str], patterns: list[str]) -> list[str]:
+    """The first non-negated match of each pattern in each text, ignoring case."""
+
+    hits = []
+    for text in texts:
+        for pattern in patterns:
+            for match in re.finditer(pattern, text, flags=re.IGNORECASE):
+                if not _is_negated(text, match.start()):
+                    hits.append(match.group(0))
+                    break
+    return hits
+
 
 # Prefixes of warnings written by this module; they quote model text and are not model claims.
 GROUNDING_WARNING_PREFIXES = ("Fit wording overstates", "Deterministic grounding")
@@ -110,13 +132,7 @@ def find_fit_overclaims(report: FinalReportV1) -> list[str]:
     texts += [finding.statement for finding in report.key_findings]
     texts += [caption.caption for caption in report.graph_captions]
     texts += [f"{item.action} {item.rationale}" for item in report.recommendations]
-    hits = []
-    for text in texts:
-        for pattern in FIT_OVERCLAIM_PATTERNS:
-            match = re.search(pattern, text, flags=re.IGNORECASE)
-            if match:
-                hits.append(match.group(0))
-    return hits
+    return find_unnegated(texts, FIT_OVERCLAIM_PATTERNS)
 
 
 def _candidate_is_known(candidate: str, evidence: EvidencePackage) -> bool:

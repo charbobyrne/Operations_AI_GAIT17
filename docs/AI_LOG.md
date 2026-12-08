@@ -1,5 +1,16 @@
 # Operations AI assisted development log
 
+## 2026-12-07 - Open bug fixes: negation and column-review usage
+
+- **Assistant or tool:** Claude Code (Claude Opus 5.5) development agent.
+- **Objective:** Fix the remaining known bugs before moving on.
+- **AI contribution:** Replaced the fixed negation lookbehinds with a clause-based check shared by grounding and the evaluation scorecard. Recorded column-review usage in the history and kept it out of calibration. Added tests for both.
+- **Decisions influenced:** One shared matcher for both checkers; column-review usage goes in the history, not the analysis report.
+- **Files affected:** `app/core/grounding.py`, `app/evaluation/scorecard.py`, `app/ai/cost.py`, `app/orchestration/pipeline.py`, `ui/streamlit_app.py`, tests, and both logs.
+- **Verification:** 136 automated tests and Ruff with fake clients only.
+- **Product OpenAI API usage:** None.
+- **Human follow-up:** None required.
+
 ## 2026-12-07 - Goodness-of-fit wording check
 
 - **Assistant or tool:** Claude Code (Claude Opus 5.5) development agent.

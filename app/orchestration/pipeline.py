@@ -186,6 +186,25 @@ def record_pipeline_usage(
     return append_usage_history(history_path, estimate, usage, settings, completed=completed)
 
 
+def record_column_review_usage(
+    frame: pd.DataFrame,
+    usage: list[AIUsageRecord],
+    settings: Settings,
+    user_note: str = "",
+    history_path: Path = USAGE_HISTORY_PATH,
+    completed: bool = False,
+) -> UsageHistoryEntry | None:
+    """Append the optional column review's token usage to the same local history.
+
+    Its entry lists the task "data_analyst", so it never calibrates the analysis estimate.
+    """
+
+    if not usage:
+        return None
+    estimate = estimate_column_review(frame, settings, user_note)
+    return append_usage_history(history_path, estimate, usage, settings, completed=completed)
+
+
 def usage_cost_usd(usage: list[AIUsageRecord], settings: Settings) -> float:
     """Cost of recorded usage at the configured per-token prices."""
 

@@ -199,6 +199,7 @@ def test_fit_overclaim_wording_adds_visible_warning(offline_result: PipelineResu
         "Durations follow a gamma distribution.",
         "Handle time is lognormally distributed.",
         "Weibull closely fitted the observations.",
+        "Although not confirmed, the data fits a lognormal distribution.",
     ],
 )
 def test_goodness_of_fit_wording_is_an_overclaim(offline_result: PipelineResult, text: str) -> None:
@@ -218,6 +219,10 @@ def test_goodness_of_fit_wording_is_an_overclaim(offline_result: PipelineResult,
         "The fit ranking compares four candidate distributions.",
         "Use the lognormal distribution fit as input for simulation modeling.",
         "The durations do not follow a lognormal distribution by this test alone.",
+        "The data do not follow a confirmed distribution.",
+        "This ranking is not proof that the lognormal distribution is correct.",
+        "Without a confirmed distribution, treat lognormal as a candidate.",
+        "It isn't a strong fit.",
         "Lognormal is the leading tested candidate, not confirmed as the true distribution.",
         "It is not a confirmed distribution.",
     ],

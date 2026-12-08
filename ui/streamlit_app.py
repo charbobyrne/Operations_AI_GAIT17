@@ -23,6 +23,7 @@ from app.data.csv_loader import CSVValidationError, candidate_numeric_columns, l
 from app.orchestration.pipeline import (
     estimate_column_review,
     estimate_pipeline_cost,
+    record_column_review_usage,
     record_pipeline_usage,
     review_columns,
     run_pipeline,
@@ -213,6 +214,13 @@ def render_column_review(data: pd.DataFrame, data_label: str, candidates: list[s
                 st.session_state.column_review_error = (
                     f"Column review failed: {exc} Tokens used: {used:,}."
                 )
+            record_column_review_usage(
+                data,
+                client.usage_records,
+                settings,
+                note,
+                completed=st.session_state.column_review is not None,
+            )
             st.rerun()
 
         if st.session_state.column_review_error:

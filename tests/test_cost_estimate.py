@@ -8,6 +8,7 @@ import pytest
 
 from app.ai.cost import (
     CALIBRATION_RATIO_BOUNDS,
+    PIPELINE_STAGE_TASKS,
     UsageHistoryEntry,
     calibration_ratios,
     load_usage_history,
@@ -17,6 +18,7 @@ from app.core.config import Settings
 from app.core.models import AIUsageRecord
 from app.orchestration.pipeline import (
     estimate_pipeline_cost,
+    record_column_review_usage,
     record_pipeline_usage,
     usage_cost_usd,
 )
@@ -42,7 +44,7 @@ def frame() -> pd.DataFrame:
 def usage(input_tokens: int, output_tokens: int, calls: int = 2) -> list[AIUsageRecord]:
     return [
         AIUsageRecord(
-            task=f"stage_{index}",
+            task=PIPELINE_STAGE_TASKS[index] if calls == 2 else f"stage_{index}",
             model="fake-model",
             input_tokens=input_tokens // calls,
             output_tokens=output_tokens // calls,
@@ -160,6 +162,7 @@ def test_calibration_ratio_is_bounded() -> None:
         actual_output_tokens=1,
         actual_cost_usd=0.0,
         pipeline_version="2",
+        stage_tasks=list(PIPELINE_STAGE_TASKS),
     )
 
     input_ratio, output_ratio, runs = calibration_ratios([entry])
@@ -192,3 +195,23 @@ def test_runs_of_the_old_pipeline_do_not_calibrate() -> None:
     )
 
     assert calibration_ratios([entry]) == (1.0, 1.0, 0)
+
+
+def test_column_review_usage_is_recorded_but_never_calibrates(
+    settings: Settings, frame: pd.DataFrame, tmp_path: Path
+) -> None:
+    history = tmp_path / "usage_history.jsonl"
+    review_usage = [
+        AIUsageRecord(
+            task="data_analyst", model="fake-model", input_tokens=900, output_tokens=200, total_tokens=1_100
+        )
+    ]
+
+    entry = record_column_review_usage(frame, review_usage, settings, history_path=history, completed=True)
+    estimate = estimate_pipeline_cost(frame, "duration", "minutes", settings, history)
+
+    assert entry is not None and entry.completed and entry.stage_tasks == ["data_analyst"]
+    assert entry.actual_cost_usd == pytest.approx(token_cost(900, 200, settings))
+    assert len(load_usage_history(history)) == 1
+    assert estimate.calibration_runs == 0
+    assert record_column_review_usage(frame, [], settings, history_path=history) is None

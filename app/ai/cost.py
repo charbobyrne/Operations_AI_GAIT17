@@ -134,13 +134,19 @@ def _estimate_stage(
     )
 
 
+# Only full analysis runs calibrate; column reviews are recorded but estimated separately.
+PIPELINE_STAGE_TASKS = ("interpreter", "critic")
+
+
 def calibration_ratios(history: list[UsageHistoryEntry]) -> tuple[float, float, int]:
     """Actual/estimated token ratios from recent complete runs of the current pipeline."""
 
     completed = [
         entry
         for entry in history
-        if entry.completed and entry.pipeline_version == PIPELINE_VERSION
+        if entry.completed
+        and entry.pipeline_version == PIPELINE_VERSION
+        and tuple(entry.stage_tasks) == PIPELINE_STAGE_TASKS
     ][-CALIBRATION_WINDOW:]
     estimated_in = sum(entry.estimated_input_tokens for entry in completed)
     estimated_out = sum(entry.estimated_output_tokens for entry in completed)
