@@ -1,5 +1,43 @@
 # Operations AI assisted development log
 
+## 2026-12-09 - Version 1 tag and contribution rules
+
+- **Assistant or tool:** Claude Code (Claude Opus 5.5) development agent.
+- **Objective:** Close version 1, record how returning teammates contribute, and tag the repo.
+- **AI contribution:** wrote the development-log entry and the "Versions and tags" rules in
+  `AGENTS.md`, committed, and created the `v1.0-final` tag at the developer's request.
+- **Decisions influenced:** none; the rules record the developer's decisions.
+- **Files affected:** `AGENTS.md`, both logs.
+- **Verification:** offline tests and ruff before committing.
+- **Product API usage:** No product API credits were used.
+- **Human follow-up:** push the tag when ready.
+
+## 2026-12-08 - Video pitch script (D3)
+
+- **Assistant or tool:** Claude Code (Claude Opus 5.5) development agent, writing in a Claude Doc.
+- **Objective:** Script the 4-5 minute video pitch against the final-project instructions.
+- **AI contribution:** wrote a timed shot list and voiceover (4:45, about 530 words), a running-order
+  timeline and a recording checklist, using the numbers from the V1 browser walkthrough.
+- **Decisions influenced:** the live demo uses the included call-center sample in OpenAI mode; the
+  "needs more information" beat is a pre-recorded Offline run.
+- **Files affected:** none in the repository (the script is a separate document); this log.
+- **Verification:** segment times sum to 4:45; on-screen numbers checked against the V1 run.
+- **Product API usage:** No product API credits were used. Recording the demo will cost about
+  $0.023 per take.
+- **Human follow-up:** record, edit and submit the video by 2026-12-13.
+
+## 2026-12-08 - Final report draft (D2)
+
+- **Assistant or tool:** Claude Code (Claude Opus 5.5) development agent, writing in a Claude Doc.
+- **Objective:** Draft the written report against the final-project instructions.
+- **AI contribution:** wrote every required section from the repository's docs and logs, drew the
+  system workflow diagram and the model cost-versus-completion chart.
+- **Decisions influenced:** the contributions section credits the work as the repository records it.
+- **Files affected:** none in the repository (the report is a separate document); this log.
+- **Verification:** facts checked against the proposal, T1, P4 and V1 docs and the git history.
+- **Product API usage:** No product API credits were used.
+- **Human follow-up:** review the draft, then export the report as a PDF.
+
 ## 2026-12-07 - V3 docs current
 
 - **Assistant or tool:** Claude Code (Claude Opus 5.5) development agent.

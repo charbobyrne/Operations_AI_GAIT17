@@ -151,18 +151,31 @@ The order matters. Product changes come first, because they change the screensho
 | # | Item | Done when |
 |---|---|---|
 | V1 | Full regression | `pytest`, `ruff`, the offline evaluation set, one live run per scenario, and a browser walkthrough of the whole flow all pass |
-| V2 | Fresh-clone rehearsal | Clone, set up a new `.env`, follow the README, and both offline and OpenAI runs work |
+| V2 | Fresh-clone rehearsal | Skipped on 2026-12-08 by the developer's decision: not needed for the deliverables |
 | V3 | Docs current | README steps and screenshots match the final UI, and the architecture and stage docs match the code |
 
 ### Phase 5: course deliverables
 
-| # | Item | Notes |
-|---|---|---|
-| D1 | **Final instructions and due date** | Not yet in the repo ("announced separately"). Get them first, since the rubric may change the order above. |
-| D2 | **Written report** | Concept and user; architecture and AI roles; the evaluation (feasibility test, scenario checks, model comparison) with results; responsible use; changes from the proposal (AI 3 became the Critic over a code-built report; local chat added as a second provider); lessons learned; limitations. Most material already exists in the logs and docs. |
-| D3 | **Video demonstration** | Script: upload, then AI 1 column review, human confirmation, analysis and charts, the AI 2 and AI 3 report, the simulation-input card, a "needs info" case (wrong unit or example inputs), grounded chat, and the cost per run. |
-| D4 | **Records** | Experiments (live checks, comparison), design choices (audit, logs) and lessons learned exist. Individual contributions still need writing up; the git history shows a single committer. Individual notebook entries may also be required, as in GA1. |
-| D5 | **Final check-in with the TA** | Show the model comparison and the simulation-input card |
+The final-project instructions arrived on 2026-12-08 (`GAIT-Final-Project_F26.pdf`). They add
+format and deadlines to the proposal, which stays the specification of the product. Three AI
+integrations are required; connected stages on the same model qualify, and other models or
+providers are encouraged (AI 1 to AI 3 on OpenAI, plus the local report chat on Docker Model Runner).
+
+| # | Item | Due | Requirements from the instructions |
+|---|---|---|---|
+| D1 | **Final instructions** | done | Received 2026-12-08; summarized here |
+| D3 | **Video pitch** (MP4, 16:9) | **Sun 12/13, 11:59pm** | 4 to 5 minutes, never over 5. Pitch it like a product: (1) the problem, (2) what it does, recorded as it happens (voiceover helps), (3) briefly how it works and how the AI integrations fit together. It is also the group's final presentation |
+| D5 | **Final showcase** | **Tue 12/15, 8-10pm, 1505 SC** | The videos play back to back; every member must attend (it counts as the final exam). The TA check-in is not in the instructions |
+| D2 | **Written report** (PDF) | **Fri 12/18, 4:59pm** | One ICON submission with the code ZIP. No template or page minimum; "tell a story". Must cover: project name and members; background and motivation; system or workflow diagram; the AI tools and models used and why; the development workflow, including AI coding agents; the "glue"; member contributions; issues and lessons; changes since the proposal and TA check-ins; ethics and the human landscape; how the pace of GAIT progress affects the project and what would differ in 1 to 3 years |
+| D4 | **Code ZIP** | **Fri 12/18, 4:59pm** | One ZIP with a short README: what the project does, setup, which AI services and keys it needs, and the start command. No API keys, `.env`, `.venv`, or large generated outputs. Build it from tracked files (`git archive`) and leave out `sources/` (course PDFs, ~38 MB) |
+
+Gaps found against these requirements:
+
+- The README opens with setup and never says what the project does.
+- Member contributions are not written up; the git history shows one committer.
+- The report needs a system diagram; the docs have none in image form.
+- The T1 model comparison (gpt-4.1-mini shuts down 2027-01-14) is direct material for the
+  "pace of progress" question.
 
 ### Not planned (state this in the report)
 
@@ -183,26 +196,28 @@ The syllabus (Fall 2026) weights the Class Project at 30%, "developed through pr
 |---|---|---|
 | Web app for students and operations teams exploring process data | — | Done (Streamlit) |
 | Flags bad values | — | Done |
-| Asks the user to confirm units and exclusions; analyze the valid values "after user approval" | P2 | Units partly done (pre-selected, editable); the exclusion approval is missing |
+| Asks the user to confirm units and exclusions; analyze the valid values "after user approval" | P2 | Done: the user ticks a confirmation of the unit and the excluded rows before any run, and the report records it |
 | Fits plausible service-time distributions (Python, SciPy) | — | Done |
 | Explains what arrival or resource data are needed before claiming a bottleneck | — | Done |
 | Dashboard shows the calculations and supports grounded follow-up questions | — | Done |
-| AI 1: column meanings, quality flags, questions for the user | P3 | Built; optional today |
-| AI 2: plain-language explanation and a possible simulation input, with assumptions labeled | P1 | Explanation done; the simulation input still needs to be usable |
+| AI 1: column meanings, quality flags, questions for the user | P3 | Done: step 1 of every OpenAI run; skipping it must be chosen explicitly |
+| AI 2: plain-language explanation and a possible simulation input, with assumptions labeled | P1 | Done: explanation, plus the code-built simulation-input card (Arena and NumPy expressions) |
 | AI 3: corrections, cautions, unsupported claims removed before display | — | Done |
-| Model selection considers answer quality, cost and response time | T1 | Open (also the TA's feedback) |
+| Model selection considers answer quality, cost and response time | T1 | Done: 7 models compared; gpt-6.2-sol chosen (T1 doc and chart) |
 | Direct API calls first; consider n8n if it justifies its setup | D2 | Report the decision: direct calls kept, with the reasons (bounded calls, tests, no extra service) |
 | Retain user choices and computed results for grounded chat | — | Done (session state, read-only chat over the report) |
-| Feasibility test: 100 packing times, 2 blanks, 1 negative, 97 analyzed after approval; AI 2 invents no arrivals or bottlenecks; AI 3 catches unsupported claims; **the team checks the numbers independently**; disagreement or an unsupported final claim means failure | P4 | Open. Include an independent recomputation of the statistics, outside the app's code path |
+| Feasibility test: 100 packing times, 2 blanks, 1 negative, 97 analyzed after approval; AI 2 invents no arrivals or bottlenecks; AI 3 catches unsupported claims; **the team checks the numbers independently**; disagreement or an unsupported final claim means failure | P4 | Done: C1-C7 pass on every run, on gpt-4.1-mini and gpt-6.2-sol; independent recomputation 11/11 (`scripts/check_feasibility_numbers.py`) |
 | Measure per-call cost and latency; limit the data sent; send computed summaries, not the raw CSV | — | Done |
-| Semester core: one CSV and one numeric variable, quality flags, statistics, distribution comparison, three AI stages, a simulation-input suggestion, a dashboard, grounded chat | P1, P3 | Done apart from P1 and P3 |
-| Plots, user review | P2 | Plots done; user review is P2 |
-| Test edge cases | V1 | Largely done (8 scenarios, the evaluation set); final regression in V1 |
+| Semester core: one CSV and one numeric variable, quality flags, statistics, distribution comparison, three AI stages, a simulation-input suggestion, a dashboard, grounded chat | P1, P3 | Done |
+| Plots, user review | P2 | Done |
+| Test edge cases | V1 | Done: 13 scenarios and the evaluation set, offline and live (V1 doc) |
 | Document contributions | D4 | Open |
-| Use TA feedback to refine scope | T1 | Open |
+| Use TA feedback to refine scope | T1 | Done (the model comparison answers it); show it at D5 |
 | Prepare the demonstration | D3 | Open: a **final showcase** (syllabus) plus the written report and video (proposal brief) |
-| Show evidence and uncertainty; a person confirms; no automatic changes | P2 | Done apart from the exclusion approval |
+| Show evidence and uncertainty; a person confirms; no automatic changes | P2 | Done |
 | Start with synthetic or permissioned data; check provider data terms before using operational records | D2 | Synthetic data only (sources recorded). State the provider data-terms check in the report. |
 | Optional: full simulation, Excel upload, process discovery, optimization | — | Not planned; say so in the report |
+
+**Status on 2026-12-08:** every product line above is done (P1 to P4, T1, V1, V3). V2 skipped by decision. Open: the video (due 12/13), the showcase (12/15), the report and code ZIP (12/18), and the optional O1 to O3.
 
 With this framing, P1 to P4 and T1 are the only product work the rubric requires. O1 to O3 are optional. Everything else is verification and the deliverables (V1 to V3, D1 to D5). D3 is now the final showcase, with the report and video.

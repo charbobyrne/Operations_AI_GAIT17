@@ -1,5 +1,46 @@
 # Operations AI development log
 
+## 2026-12-09 - Version 1 scope closed; returning teammates
+
+### Decided
+
+- Version 1 is the project as built and documented to this date, credited to Charles O'Byrne.
+  The two other members of the original proposal did not work on it.
+- If either returns, they work on a separate portion of the project that is not part of
+  version 1: on its own branch, with its own entries in this log and in `docs/AI_LOG.md`, and
+  their names go only on work they do. Version 1 code and docs are not reassigned to them.
+- Their names were removed from the report draft, the video script and the AI log. The original
+  proposal in `sources/` is unchanged.
+- `AGENTS.md`: new "Versions and tags" rules. Version 1 is tagged `v1.0-final`; only developer
+  Charlie may create, move or delete `v1` tags; anyone else joining tags from `v2` up; remaining
+  version 1 work is the report, video and documentation only.
+
+### Validation
+
+- Documentation only; no code changed.
+
+### Next work
+
+- Tag version 1, then the README opening, the code ZIP and the report PDF.
+
+## 2026-12-08 - Rubric statuses current
+
+### Changed
+
+- `docs/PROJECT_ASSESSMENT_2026-12-07.md`: D1 settled (the developer confirmed the grading rubric
+  is the project proposal); the proposal-as-rubric table now shows P1 to P4, T1 and V1 as done.
+- V2 (fresh-clone rehearsal) skipped by the developer's decision.
+- Phase 5 rewritten from the final-project instructions: deadlines (video 12/13, showcase 12/15,
+  report and code 12/18), report sections, code-ZIP rules, and the gaps they expose.
+
+### Validation
+
+- Documentation only; no code changed.
+
+### Next work
+
+- The video pitch first (due 12/13), then the README opening, the report and the code ZIP.
+
 ## 2026-12-07 - V3 docs current
 
 ### Changed

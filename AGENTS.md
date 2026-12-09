@@ -26,6 +26,17 @@ These rules apply to every developer and coding agent working in this repository
   polling, or batch fan-out. Automated tests must use a fake local client.
 - AI log entries must distinguish development-assistant usage from product OpenAI API calls. If no product API credits were used, state that explicitly.
 
+## Versions and tags
+
+- Version 1 is closed and tagged `v1.0-final`. Its remaining work is the course report, video and
+  documentation only; do not change version 1 code for anything else.
+- Only developer Charlie may create, move or delete `v1` tags (`v1.0-final` and any `v1.*`).
+  Every other developer or agent must not touch them.
+- Anyone else joining the project works on a separate portion of it, on their own branch, and
+  starts tagging at `v2` and up.
+- Never force-push, move or re-create a tag that has been pushed; release a changed version under a
+  new tag instead.
+
 ## Repository hygiene
 
 - Preserve `.env.example` as the safe template and keep `.env` ignored.
