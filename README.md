@@ -87,6 +87,10 @@ Each live run is one bounded run, started by hand.
 - `python scripts/run_evaluation_case.py --case clean_lognormal`: one evaluation case, with its score. Add `--live` for one paid run.
 - `python scripts/summarize_model_comparison.py`: rescores the saved T1 model comparison offline.
 - `python scripts/check_workspace_browser.py`: browser check of the Offline flow. It needs Selenium, Chrome, and the app on port 8501, and it refreshes `docs/screenshots`.
+- Demo video clips for the pitch deck: install the extra with `pip install -e ".[video]"` and run `python -m playwright install chromium`. Then, with the app on port 8501:
+  - `python scripts/record_demo_video.py main` records a free Offline rehearsal. Add `--live` for the one paid take (about $0.023): it approves one column review and one run, three calls at most, and asks the local model one question.
+  - `python scripts/record_demo_video.py needs-info` records the Offline "Needs more information" run.
+  - `python scripts/cut_demo_clips.py` cuts the recordings into timed 1080p clips in `output/video/clips` (not committed).
 
 `ANTHROPIC_API_KEY` in `.env` is optional. Only the T1 model comparison uses it.
 

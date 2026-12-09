@@ -1,5 +1,25 @@
 # Operations AI assisted development log
 
+## 2026-12-09 - Demo video clips and pitch deck (v1.1)
+
+- **Assistant or tool:** Claude Code (Claude Opus 5.5) development agent, with Playwright and
+  ffmpeg, writing the deck in a Slides artifact.
+- **Objective:** Make the demo footage for the video pitch, timed to the script, and a deck that
+  embeds it, so the developer can present it and record the voiceover.
+- **AI contribution:** wrote the recorder and the clip cutter, rehearsed offline, recorded the
+  live take, cut eleven clips, built the 17-slide deck; found and fixed the local chat failure.
+- **Decisions influenced:** one continuous run cut into clips for continuity; Qwen3 thinking
+  turned off for the report chat; the recorder keeps footage of a paid take after a failure.
+- **Files affected:** `scripts/record_demo_video.py`, `scripts/cut_demo_clips.py`,
+  `app/chat/client.py`, `tests/test_chat.py`, `tests/test_demo_video_plan.py`, `pyproject.toml`,
+  `.gitignore`, `README.md`, both logs.
+- **Verification:** 294 tests and ruff pass; each clip's frames inspected; the deck's static
+  slides rendered and checked.
+- **Product API usage:** Yes. Three manual live takes of one bounded run each on gpt-6.2-sol,
+  about $0.056 in all (the first two were cut short by recorder bugs, since fixed). The local
+  Qwen3 model answered one question per take at no cost.
+- **Human follow-up:** present the deck, record the voiceover, export and submit the MP4.
+
 ## 2026-12-09 - v1 tag ruleset
 
 - **Assistant or tool:** Claude Code (Claude Opus 5.5) development agent, using the GitHub CLI.

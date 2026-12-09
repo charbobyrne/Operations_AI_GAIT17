@@ -50,6 +50,9 @@ class DockerModelRunnerClient:
                         "JSON object with answer, citations, and limitations. Every answer requires "
                         "at least one citation using an exact source and field_path from the JSON. "
                         f"Follow this JSON Schema exactly: {response_schema}"
+                        # Qwen3's switch to skip its hidden reasoning, which otherwise spends
+                        # about half of the output budget and can cut the JSON answer short.
+                        " /no_think"
                     ),
                 },
                 {"role": "user", "content": context.model_dump_json()},

@@ -39,6 +39,32 @@ def grounded_answer(path: str = "statistics.mean") -> ChatAnswer:
     )
 
 
+def test_local_client_turns_off_qwen3_thinking_in_one_bounded_call() -> None:
+    from types import SimpleNamespace
+
+    from app.chat.client import DockerModelRunnerClient
+
+    client = DockerModelRunnerClient(
+        base_url="http://localhost:12434/engines/v1",
+        model="ai/qwen3",
+        timeout_seconds=5,
+        max_output_tokens=600,
+    )
+    requests = []
+
+    def create(**kwargs):
+        requests.append(kwargs)
+        message = SimpleNamespace(content=grounded_answer().model_dump_json())
+        return SimpleNamespace(choices=[SimpleNamespace(message=message)])
+
+    client.client = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=create)))
+    client.answer(SimpleNamespace(model_dump_json=lambda: "{}"))
+
+    assert len(requests) == 1
+    assert requests[0]["messages"][0]["content"].endswith("/no_think")
+    assert requests[0]["max_tokens"] == 600
+
+
 def test_chat_makes_one_call_and_bounds_history() -> None:
     client = FakeLocalChatClient(grounded_answer())
     service = ReportChatService(

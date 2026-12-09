@@ -22,6 +22,7 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["httpx>=0.28,<1", "pytest>=8.3,<9", "ruff>=0.9,<1"]
+video = ["imageio-ffmpeg>=0.5,<1", "playwright>=1.51,<2"]
 
 [tool.setuptools.packages.find]
 include = ["app*"]

@@ -1,5 +1,42 @@
 # Operations AI development log
 
+## 2026-12-09 - v1.1: demo video clips and the pitch deck
+
+### Changed
+
+- `scripts/record_demo_video.py` (new): drives the running app with Playwright at a human pace,
+  with a visible pointer, and records a WebM plus beat markers. Scene `main` is the call-center
+  demo from the landing page to the report assistant: Offline by default; `--live` approves one
+  column review and one run (three calls at most, no retries) and asks the local model one
+  question. Scene `needs-info` is an Offline run of `loan_review_hours_small.csv`. The recording
+  and markers are saved even if a later beat fails, so a paid take is never lost.
+- `scripts/cut_demo_clips.py` (new): cuts the recordings into eleven 1080p H.264 clips, each
+  exactly its slot in the video script (waits for the AI cut, at most 1.5x speed-up or a held
+  last frame), plus stills and a joined `demo_full.mp4`. Output stays in `output/video/`, now
+  ignored by git.
+- Fixed: the local report chat failed on the demo question ("Invalid JSON: EOF while
+  parsing"). Qwen3 spent about half of its 600-token output budget on hidden reasoning, which cut
+  the JSON short. The client now adds Qwen3's `/no_think` switch: measured on the demo question,
+  587 tokens in 16.5 s before, 286 tokens in 7.4 s after, with an answer of the same length.
+- `pyproject.toml`: optional `video` extra (Playwright, imageio-ffmpeg). README: how to record.
+- The pitch deck (a separate Slides artifact) holds the clips on 17 slides timed to the script,
+  with the voiceover and timing in each slide's notes.
+
+### Validation
+
+- `python -m pytest`: 294 passed (new: the chat client sends `/no_think` in one bounded call;
+  the clip plan matches the script's slots). `python -m ruff check .`: clean.
+- Offline rehearsals of both scenes; three live takes of `main` (OpenAI spend about $0.056 in
+  all): the first stopped after AI 1 because the recorder did not reopen the collapsed step 1,
+  the second finished its three calls but the recorder stopped on a hidden label before saving
+  markers; both were fixed, and the third, used in the deck, recorded the whole flow (8,546
+  tokens, about $0.0245, ready for simulation input).
+
+### Next work
+
+- Record the voiceover over the deck and export the MP4 by 2026-12-13; then the report PDF and
+  the code ZIP.
+
 ## 2026-12-09 - v1 tag protection on GitHub
 
 ### Changed
