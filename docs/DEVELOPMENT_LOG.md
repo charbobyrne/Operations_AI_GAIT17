@@ -1,5 +1,23 @@
 # Operations AI development log
 
+## 2026-12-09 - v1 tag protection on GitHub
+
+### Changed
+
+- GitHub tag ruleset "Protect v1 tags" (id 29140282), active: matches `refs/tags/v1*` and blocks
+  tag creation, update and deletion; the repository admin role bypasses it, so only the owner can
+  manage `v1` tags. Other contributors tag from `v2` up.
+- `AGENTS.md`: the "Versions and tags" rules now name the ruleset and forbid changing it.
+
+### Validation
+
+- The GitHub API returned the ruleset as active with those settings. Not tested from a
+  non-admin account. Documentation only; no code changed.
+
+### Next work
+
+- The README opening, the code ZIP, the report PDF and the video.
+
 ## 2026-12-09 - Version 1 scope closed; returning teammates
 
 ### Decided

@@ -31,7 +31,9 @@ These rules apply to every developer and coding agent working in this repository
 - Version 1 is closed and tagged `v1.0-final`. Its remaining work is the course report, video and
   documentation only; do not change version 1 code for anything else.
 - Only developer Charlie may create, move or delete `v1` tags (`v1.0-final` and any `v1.*`).
-  Every other developer or agent must not touch them.
+  Every other developer or agent must not touch them. GitHub enforces this with the
+  "Protect v1 tags" ruleset (`refs/tags/v1*`: creation, update and deletion blocked; repository
+  admins bypass). Do not edit or remove that ruleset.
 - Anyone else joining the project works on a separate portion of it, on their own branch, and
   starts tagging at `v2` and up.
 - Never force-push, move or re-create a tag that has been pushed; release a changed version under a

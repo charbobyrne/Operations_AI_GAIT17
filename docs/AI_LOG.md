@@ -1,5 +1,17 @@
 # Operations AI assisted development log
 
+## 2026-12-09 - v1 tag ruleset
+
+- **Assistant or tool:** Claude Code (Claude Opus 5.5) development agent, using the GitHub CLI.
+- **Objective:** Enforce on GitHub that only the owner can manage `v1` tags.
+- **AI contribution:** created the "Protect v1 tags" ruleset at the developer's request and recorded
+  it in `AGENTS.md` and the development log.
+- **Decisions influenced:** none; the developer chose the policy.
+- **Files affected:** `AGENTS.md`, both logs; the repository's GitHub settings.
+- **Verification:** the API response showed the ruleset active with the intended pattern, rules and
+  bypass.
+- **Product API usage:** No product API credits were used.
+
 ## 2026-12-09 - Version 1 tag and contribution rules
 
 - **Assistant or tool:** Claude Code (Claude Opus 5.5) development agent.
