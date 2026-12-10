@@ -1,5 +1,16 @@
 # Operations AI assisted development log
 
+## 2026-12-10 - Trimming the final video
+
+- **Assistant or tool:** Claude Code (Claude Opus 5.5) development agent.
+- **Objective:** Bring the final video under the 5:00 limit by trimming only the start and end,
+  never while the developer is speaking.
+- **AI contribution:** found the silent stretches with ffmpeg, measured the speech boundaries,
+  cut and re-encoded the video, and updated the submission checklist.
+- **Files affected:** both logs; the video and checklist outside the repository.
+- **Verification:** audio levels around each cut and the first and last frames.
+- **Product OpenAI API:** not called. No product API credits were used.
+
 ## 2026-12-10 - Report voice changed to "I" and the submission package
 
 - **Assistant or tool:** Claude Code (Claude Opus 5.5) development agent.

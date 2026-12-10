@@ -1,5 +1,23 @@
 # Operations AI development log
 
+## 2026-12-10 - Final video trimmed to 4:58
+
+### Changed
+
+- The final video (de-essed with `scripts/deess_audio.py`) ran 5:04, over the course's 5:00
+  limit. It was trimmed only where no one speaks: 1.45 s of silence at the start, and the end cut
+  0.8 s after the last line, which drops a silent gap and a short sound after it. A 0.1 s fade-in
+  and a 0.25 s fade-out keep the cuts clean. It is 4:58.45, 1920x1080, and kept outside the
+  repository with the rest of the submission package (`output/submission/`, ignored).
+
+### Validation
+
+- Audio levels at both cuts measured every 0.1 s; first and last frames checked. No code changed.
+
+### Next
+
+- Submit the video by 2026-12-13; the report PDF and code ZIP by 2026-12-18.
+
 ## 2026-12-10 - Report in the first person singular and the submission package
 
 ### Changed
