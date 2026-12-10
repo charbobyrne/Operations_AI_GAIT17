@@ -306,3 +306,18 @@ def test_run_needs_the_exclusions_confirmed_and_records_it() -> None:
     evidence = app.session_state.pipeline_result.evidence
     assert evidence.exclusions_confirmed is True
     assert any(fact.startswith("Before the run, the user confirmed") for fact in evidence.known_facts)
+
+
+def test_report_chat_dock_sets_readable_colours_for_its_widgets() -> None:
+    """The dock is dark in either theme; its text, input and button must not inherit the
+    light theme's colours (dark answers on the dark dock, pale typed text on a white input)."""
+    css = (APP_PATH.parent / "workspace.css").read_text(encoding="utf-8")
+    dock_rules = [line for line in css.splitlines() if ".st-key-chat_dock" in line]
+    joined = "\n".join(dock_rules)
+    for selector in ('[data-testid="stMarkdownContainer"]', '[data-testid="stChatInput"] textarea',
+                     "textarea::placeholder", 'button[kind="secondary"]', '[data-testid="stAlert"]'):
+        assert selector in joined, selector
+    textarea_block = css.split('.st-key-chat_dock [data-testid="stChatInput"] textarea {', 1)[1]
+    assert "color: #f8fafc" in textarea_block.split("}", 1)[0]
+    # The dark category view's Close button gets the same treatment.
+    assert '[class*="st-key-detail_"] button[kind="secondary"] {' in css

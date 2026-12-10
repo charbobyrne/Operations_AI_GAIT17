@@ -1,5 +1,24 @@
 # Operations AI assisted development log
 
+## 2026-12-09 - Chat readability, demo beats and first-frame stills
+
+- **Assistant or tool:** Claude Code (Claude Opus 5.5) development agent.
+- **Objective:** Fix the unreadable local chat text, show the chart tooltips and the finished
+  report in the demo, make each slide open on the previous clip's last frame, and reword the
+  results slide for a class audience.
+- **AI contribution:** diagnosed the light-theme widget colours inside the dark dock, wrote the
+  CSS and its test, added the hover sweep and report beats to the recorder, changed the clip
+  stills to first frames, and updated the deck, PowerPoint and script doc.
+- **Decisions influenced:** one new continuous take instead of patching single clips, to keep
+  continuity; results slide states the pass marks in plain words.
+- **Files affected:** `ui/workspace.css`, `tests/test_streamlit_app.py`,
+  `scripts/record_demo_video.py`, `scripts/cut_demo_clips.py`, both logs; deck, PowerPoint and
+  script doc outside the repo.
+- **Verification:** pytest and ruff clean; offline rehearsals and the live take checked frame by
+  frame.
+- **Product OpenAI API:** yes, once, approved by the developer: a single live take of three
+  bounded calls (8,321 tokens, about $0.0224). Rehearsals and tests ran offline.
+
 ## 2026-12-09 - Report copy and script in the deck notes
 
 - **Assistant or tool:** Claude Code (Claude Opus 5.5) development agent, editing the claude.ai

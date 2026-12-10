@@ -1,5 +1,32 @@
 # Operations AI development log
 
+## 2026-12-09 - Readable chat dock, demo beats that prove the charts, first-frame stills
+
+### Changed
+
+- `ui/workspace.css`: the report chat dock and the category views are dark in either theme, but
+  Streamlit's light-theme widgets inside them kept their own colours, so answers, typed text and
+  buttons were hard to read. Text, the chat input, its placeholder, and secondary buttons there
+  now have explicit light-on-dark colours.
+- `scripts/record_demo_video.py`: the distribution beat clicks into Distribution fit and moves
+  the pointer over the histogram, the Lognormal curve and the cumulative chart, holding while
+  each tooltip card shows the real values (new `Demo.sweep`). The overview beat ends by opening
+  the Executive view instead of scrolling past it.
+- `scripts/cut_demo_clips.py`: each clip's still is now its first frame, so a slide opens on the
+  frame where the previous clip ended.
+- One new live take of the main scene (three bounded calls, 8,321 tokens, about $0.0224); all
+  clips recut. The deck, the PowerPoint and the script doc use it. The results slide no longer
+  assumes the audience knows the proposal.
+
+### Validation
+
+- `python -m pytest`: all passed, with a new CSS test for the dock and Close button colours.
+- `python -m ruff check .`: clean. Offline rehearsals and the live take checked frame by frame.
+
+### Next
+
+- Record the voiceover over the deck and export the MP4 by 2026-12-13.
+
 ## 2026-12-09 - Course report copy and script-matched deck notes
 
 ### Changed

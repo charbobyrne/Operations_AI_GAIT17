@@ -108,6 +108,31 @@ class Demo:
     def label(self, text: str):
         return self.page.locator("label").filter(has_text=text).filter(visible=True).first
 
+    def sweep(self, chart, path: list[tuple[float, float]], step: float = 0.9,
+              dwell: float = 1.6) -> None:
+        """Move slowly across a chart, holding wherever its tooltip card shows the data."""
+        self.show(chart, settle=0.8)
+        box = chart.bounding_box()
+        tip = self.page.locator("#vg-tooltip-element.visible")
+        for point in path:
+            if len(point) == 2:
+                fx, fy = point
+                self.glide(box["x"] + fx * box["width"], box["y"] + fy * box["height"], step)
+            else:
+                # Home in on a thin line: move down a column until its own card shows.
+                fx, top, bottom, word = point
+                x = box["x"] + fx * box["width"]
+                self.glide(x, box["y"] + top * box["height"], step)
+                y = self.y
+                while y < box["y"] + bottom * box["height"]:
+                    y += 1
+                    self.page.mouse.move(x, y)
+                    self.page.wait_for_timeout(12)
+                    if tip.count() and word in (tip.first.text_content() or ""):
+                        break
+                self.x, self.y = x, y
+            self.pause(dwell if tip.count() else 0.3)
+
     def choose(self, select_label: str, option: str) -> None:
         self.click(self.page.get_by_role("combobox", name=select_label).first)
         self.pause(0.6)
@@ -199,9 +224,19 @@ def run_results_tour(demo: Demo, live: bool) -> None:
     page = demo.page
     card = page.locator(".st-key-preview_distribution")
     demo.point(card, settle=1.5)
-    demo.pause(21.0)
-    demo.glide(demo.x, 120, 0.6)
-    demo.pause(1.0)
+    demo.pause(2.5)
+    demo.click(demo.button("Open Distribution fit"))
+    demo.pause(1.5)
+    # Hover the real data: histogram bins (range and record count), then the fitted curves.
+    charts = page.locator('.st-key-detail_distribution [data-testid="stVegaLiteChart"]').filter(
+        visible=True)
+    density, cumulative = charts.nth(0), charts.nth(1)
+    demo.sweep(density, [(0.16, 0.8), (0.24, 0.6), (0.33, 0.75),
+                         (0.29, 0.15, 0.5, "Lognormal")])
+    demo.sweep(cumulative, [(0.25, 0.1, 0.9, "cumulative"), (0.40, 0.1, 0.9, "cumulative")],
+               dwell=1.6)
+    demo.click(demo.button("Close category"), settle=0.3)
+    demo.pause(0.8)
     demo.mark("distribution_end")
 
     demo.click(demo.button("Open Simulation input"))
@@ -242,7 +277,15 @@ def run_chat(demo: Demo, live: bool) -> None:
     demo.click(demo.label("Keep open"), settle=0.3)
     demo.glide(700, 300, 0.8)
     demo.point(demo.text("Your report at a glance").first)
-    demo.pause(9.0)
+    demo.pause(0.8)
+    # Open the finished report itself, not just its overview.
+    demo.click(demo.button("Open Executive view"), settle=0.5)
+    demo.pause(2.0)
+    detail = page.locator(".st-key-detail_executive")
+    demo.point(detail.get_by_text("What the evidence supports").first, settle=0.3)
+    demo.pause(2.5)
+    demo.point(detail.get_by_text("Recommended next actions").first, settle=0.3)
+    demo.pause(1.5)
     demo.mark("overview_end")
 
 

@@ -34,6 +34,12 @@
     border: 1px solid #64748b !important; box-shadow: 0 24px 80px #0008;
     pointer-events: none; overflow: hidden; overscroll-behavior: contain;
 }
+/* The category view is dark in either theme; its Close button must not keep the light
+   theme's white background with pale text. */
+[class*="st-key-detail_"] button[kind="secondary"] {
+    background: #24304a; color: #f8fafc; border: 1px solid #94a3b8;
+}
+[class*="st-key-detail_"] button[kind="secondary"] p {color: #f8fafc;}
 [class*="st-key-section_header_"] {
     position: sticky; top: -24px; background: #101519; z-index: 10;
     padding: 12px 0; border-bottom: 1px solid #64748b55;
@@ -53,6 +59,30 @@
 .st-key-chat_dock:has(.chat-pinned) .st-key-chat_body {display: block;}
 .chat-topic {font-size: .85rem; opacity: .75; overflow-wrap: anywhere;}
 .st-key-chat_dock [data-testid="stChatMessage"] {padding: .65rem;}
+/* The dock is dark in either Streamlit theme, so every text, input and button inside it
+   gets explicit colours; otherwise the light theme leaves dark text on the dark dock and
+   pale typed text on a white input. */
+.st-key-chat_dock p, .st-key-chat_dock li, .st-key-chat_dock h4,
+.st-key-chat_dock label, .st-key-chat_dock [data-testid="stMarkdownContainer"] {color: #f1f5f9;}
+.st-key-chat_dock [data-testid="stCaptionContainer"],
+.st-key-chat_dock [data-testid="stCaptionContainer"] p {color: #cbd5e1;}
+.st-key-chat_dock code {background: #0b1220; color: #e2e8f0;}
+.st-key-chat_dock [data-testid="stChatMessage"] {background: #222a38; border-radius: 12px;}
+.st-key-chat_dock [data-testid="stChatInput"],
+.st-key-chat_dock [data-testid="stChatInput"] > div {background: #0f1623; border-color: #38bdf8aa;}
+.st-key-chat_dock [data-testid="stChatInput"] textarea {
+    background: #0f1623; color: #f8fafc; caret-color: #f8fafc; -webkit-text-fill-color: #f8fafc;
+}
+.st-key-chat_dock [data-testid="stChatInput"] textarea::placeholder {color: #94a3b8; opacity: 1;
+    -webkit-text-fill-color: #94a3b8;}
+.st-key-chat_dock [data-testid="stChatInput"] div,
+.st-key-chat_dock [data-testid="stChatInputInstructions"] {color: #cbd5e1;}
+.st-key-chat_dock button[kind="secondary"], .st-key-chat_dock [data-testid^="stBaseButton-secondary"] {
+    background: #24304a; color: #f8fafc; border: 1px solid #38bdf8aa;
+}
+.st-key-chat_dock button[kind="secondary"] p {color: #f8fafc;}
+.st-key-chat_dock [data-testid="stAlert"] p,
+.st-key-chat_dock [data-testid="stAlert"] [data-testid="stMarkdownContainer"] {color: inherit;}
 @media (max-width: 900px) {
     .block-container {padding-left: 1rem; padding-right: 1rem; padding-bottom: 180px;}
     [class*="st-key-detail_"] {padding: 16px !important;}

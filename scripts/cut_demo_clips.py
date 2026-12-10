@@ -1,7 +1,7 @@
 """Manual: cut the recorded demo into timed 1080p MP4 clips for the video-pitch deck.
 
 Reads ``output/video/<scene>.webm`` and its markers from ``scripts/record_demo_video.py`` and
-writes ``output/video/clips/<clip>.mp4`` plus a still ``<clip>.jpg`` for each, and
+writes ``output/video/clips/<clip>.mp4`` plus a still ``<clip>.jpg`` (its first frame) for each, and
 ``demo_full.mp4`` (the main demo clips joined, for an editor). Each clip keeps only its beats and
 drops the waits for the AI; it is sped up (at most 1.5x) or holds its last frame to match the
 script's time slot exactly. Needs ``imageio-ffmpeg``. Calls no model.
@@ -62,7 +62,9 @@ def cut(name: str, source: Path, spans: list[tuple[float, float]], seconds: floa
     ffmpeg("-i", str(source), "-filter_complex", graph, "-map", "[v]", "-t", str(seconds),
            "-c:v", "libx264", "-preset", "slow", "-crf", "18", "-pix_fmt", "yuv420p",
            "-movflags", "+faststart", "-an", str(out))
-    ffmpeg("-ss", f"{seconds * 0.6:.2f}", "-i", str(out), "-frames:v", "1", "-q:v", "3",
+    # The still is the clip's first frame: the deck shows it before the clip plays, so each
+    # slide opens on the frame where the previous clip ended.
+    ffmpeg("-i", str(out), "-frames:v", "1", "-q:v", "3",
            str(CLIPS / f"{name}.jpg"))
     note = f"{total:5.1f}s of footage at {speed:.2f}x"
     if total / speed > seconds + 0.05:
