@@ -1,5 +1,21 @@
 # Operations AI assisted development log
 
+## 2026-12-09 - Report copy and script in the deck notes
+
+- **Assistant or tool:** Claude Code (Claude Opus 5.5) development agent, editing the claude.ai
+  docs and the Slides artifact.
+- **Objective:** Bring the course report and video script in line with the deck, keep a copy of
+  the report in the repository, and put the full script in the deck's speaker notes.
+- **AI contribution:** corrected the counts (294 tests, 41 commits, 8,546 tokens), added the
+  local chat issue to the report, wrote `docs/FINAL_PROJECT_REPORT.md`, and added each slide's
+  on-screen line to its notes.
+- **Decisions influenced:** the claude.ai doc remains the working draft of the report; the repo
+  copy is a snapshot.
+- **Files affected:** `docs/FINAL_PROJECT_REPORT.md`, both logs; the report doc, the script doc
+  and the deck outside the repo.
+- **Verification:** test count checked with pytest (294 passed); ruff clean.
+- **Product API usage:** No. No product OpenAI API calls were made and no credits were used.
+
 ## 2026-12-09 - Demo video clips and pitch deck (v1.1)
 
 - **Assistant or tool:** Claude Code (Claude Opus 5.5) development agent, with Playwright and

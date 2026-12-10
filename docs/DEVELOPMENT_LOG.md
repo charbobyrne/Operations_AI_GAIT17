@@ -1,5 +1,26 @@
 # Operations AI development log
 
+## 2026-12-09 - Course report copy and script-matched deck notes
+
+### Changed
+
+- `docs/FINAL_PROJECT_REPORT.md` (new): a Markdown copy of the course report, taken from its
+  claude.ai doc, which stays the working draft. Its two charts link to their sources in `docs/`.
+- The report doc, the video script doc and the pitch deck now agree with the repo: 294 tests,
+  41 commits, 8,546 tokens in the recorded take, the AI 1 question from that take, and the
+  local chat fix as an issue with its lesson.
+- Each slide's speaker notes now carry the script's "On screen" line next to its voiceover and
+  timing, so the deck holds the whole script.
+
+### Validation
+
+- Documentation only. `python -m pytest`: 294 passed. `python -m ruff check .`: clean.
+
+### Next
+
+- Record the voiceover over the deck and export the MP4 by 2026-12-13; export the report PDF
+  by 2026-12-18.
+
 ## 2026-12-09 - v1.1: demo video clips and the pitch deck
 
 ### Changed
