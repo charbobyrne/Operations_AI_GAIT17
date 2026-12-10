@@ -1,5 +1,26 @@
 # Operations AI development log
 
+## 2026-12-10 - Report in the first person singular and the submission package
+
+### Changed
+
+- `docs/FINAL_PROJECT_REPORT.md` and the report doc: every "we", "our" and "us" now reads "I",
+  "my" or "me", since one developer created the project. "Team 17", the course's team number,
+  stays. The Word copy was rebuilt from it.
+- `README.md`: opens with what the project does, the repository link, the AI services and keys it
+  needs, and the start command, as the course's code ZIP requires.
+- `.gitignore`: `output/submission/`, where the report PDF, code ZIP, video and checklist are
+  assembled for hand-in. The ZIP holds every tracked file except `sources/`.
+
+### Validation
+
+- Documentation only. A search of the report, the doc and the Word export finds no remaining
+  "we", "our" or "us".
+
+### Next
+
+- Upload the final video by 2026-12-13; export the report PDF and code ZIP by 2026-12-18.
+
 ## 2026-12-09 - v1.2: final video audio and report counts
 
 ### Changed

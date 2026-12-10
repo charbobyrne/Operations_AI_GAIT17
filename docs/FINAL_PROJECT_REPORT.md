@@ -29,7 +29,7 @@ The raw data is rarely clean. Exports contain blanks, text, negative values, clo
 
 A general chatbot looks like the obvious fix, and it is the wrong one. Asked to analyze a CSV, an LLM will happily compute a mean, invent a bottleneck, or recommend hiring staff from data that says nothing about arrivals. In operations, that error has a cost: a wrong staffing decision, or a simulation built on a distribution nobody checked.
 
-Our design rule follows from this: **code calculates, AI explains, a person confirms.** Python does every calculation. The AI stages do what code cannot do well: read messy column names, explain results to a non-specialist, and check that explanation against the evidence. The user approves the unit, the excluded rows and every paid AI call before anything runs.
+My design rule follows from this: **code calculates, AI explains, a person confirms.** Python does every calculation. The AI stages do what code cannot do well: read messy column names, explain results to a non-specialist, and check that explanation against the evidence. The user approves the unit, the excluded rows and every paid AI call before anything runs.
 
 ## System and workflow
 
@@ -48,15 +48,15 @@ All three AI stages run on OpenAI's **gpt-6.2-sol**, chosen from seven models. I
 [T1_MODEL_COMPARISON_2026-12-07.md](T1_MODEL_COMPARISON_2026-12-07.md), chart in
 [T1_MODEL_COMPARISON_CHART.html](T1_MODEL_COMPARISON_CHART.html).*
 
-- **Comparison:** four OpenAI and three Anthropic models ran the same prompts, schemas and limits on five datasets, three rounds each. We wrote the decision rule before the runs.
-- **Choice:** the rule picked gpt-6.1-terra as the cheapest qualifier, but its Critic deleted correct text in 3 runs, so we took the next cheapest, gpt-6.2-sol. Claude Opus 5.5 was equally reliable at over three times the price.
+- **Comparison:** four OpenAI and three Anthropic models ran the same prompts, schemas and limits on five datasets, three rounds each. I wrote the decision rule before the runs.
+- **Choice:** the rule picked gpt-6.1-terra as the cheapest qualifier, but its Critic deleted correct text in 3 runs, so I took the next cheapest, gpt-6.2-sol. Claude Opus 5.5 was equally reliable at over three times the price.
 - **Settings:** sol runs at reasoning effort "low" through the Responses API, with strict JSON output that matches each stage's schema. One model for all three stages means one client, one call budget and one structured-output behavior to test.
 - **Local chat:** Qwen3 (`ai/qwen3`) on Docker Model Runner. It runs on the user's own machine, costs nothing per question, and only reads the finished report.
 - **Building the app:** OpenAI Codex and Claude Code (see Development workflow).
 
 ## Development workflow
 
-We built the app with AI coding agents working under written rules, and logged every AI-assisted step. The repository holds over 60 entries in each of its two logs: the development log and the AI log.
+I built the app with AI coding agents working under written rules, and logged every AI-assisted step. The repository holds over 60 entries in each of its two logs: the development log and the AI log.
 
 - **Coding agents:** OpenAI Codex did the early work, from the repository skeleton on 17 November to the local report chat on 1 December. Claude Code (Claude Opus 5.5) did most of the later work: the grounding rules, the evaluation set, cost estimates, the proposal items P1 to P4, the model comparison, the final regression and the recorded demo for the video.
 - **Rules first:** `AGENTS.md` sets the rules every developer and agent must follow:
@@ -67,13 +67,13 @@ We built the app with AI coding agents working under written rules, and logged e
   - every change gets a development-log entry, and AI help gets an AI-log entry.
 - **Cost safety, written as hard limits:** API keys stay in an untracked `.env`. Each run allows at most three calls, 20,000 input characters, 1,000 output tokens and a 60-second timeout, with SDK retries off. Loops, background polling and fan-out around API calls are forbidden.
 - **Tests never spend credits:** all 297 automated tests use offline mode or fake clients. Every live run was started by hand, one run per command.
-- **Plan, build, verify:** each step was planned against the proposal, built with tests, then checked with a bounded live run before the next step. The project assessment of 7 December turned the proposal into a numbered completion plan (P1 to P4, T1, V1 to V3), and we worked through it in order.
+- **Plan, build, verify:** each step was planned against the proposal, built with tests, then checked with a bounded live run before the next step. The project assessment of 7 December turned the proposal into a numbered completion plan (P1 to P4, T1, V1 to V3), and I worked through it in order.
 
 The logs separate what the coding agent did from what the product's own API calls cost. For example, the 13-scenario regression on 7 December cost $0.27 in product API credits.
 
 ## The glue
 
-Plain Python ties the AI stages together. Typed contracts carry data between them, and checks in code decide what reaches the user. We used no workflow tool.
+Plain Python ties the AI stages together. Typed contracts carry data between them, and checks in code decide what reaches the user. I used no workflow tool.
 
 | Layer | Tool | What it does |
 | --- | --- | --- |
@@ -87,7 +87,7 @@ Plain Python ties the AI stages together. Typed contracts carry data between the
 | Local chat | Docker Model Runner (`ai/qwen3`) | Answers questions about the finished report through a local, OpenAI-compatible endpoint; every citation is checked before display |
 | Cost control | Python (`app/ai/cost.py`) | Estimates each run before approval, then calibrates later estimates from recorded usage |
 
-The proposal left n8n open as an option. We kept direct calls for three reasons:
+The proposal left n8n open as an option. I kept direct calls for three reasons:
 
 - **Hard limits in one place:** the three-call limit, token caps and no-retry rule live in one client that tests can check.
 - **Testable offline:** a fake client stands in for the model, so 297 tests run without credits.
@@ -108,7 +108,7 @@ The final product passes the proposal's own feasibility test and every regressio
 
 Two results matter more than the pass counts.
 
-- **The first feasibility attempt failed, and the failure was useful.** Two reports on gpt-4.1-mini described a weakly supported Gamma fit as if it were confirmed: "fitting a Gamma distribution best", and "described by a Gamma distribution". Neither the code's wording check nor the Critic caught it. We extended the check, kept the criteria unchanged, and reran. The failure stays on record.
+- **The first feasibility attempt failed, and the failure was useful.** Two reports on gpt-4.1-mini described a weakly supported Gamma fit as if it were confirmed: "fitting a Gamma distribution best", and "described by a Gamma distribution". Neither the code's wording check nor the Critic caught it. I extended the check, kept the criteria unchanged, and reran. The failure stays on record.
 - **AI 1 picked the right duration column in all 13 scenarios** and the right unit in 12. For clock strings such as 00:04:31, it reported the unit as unknown rather than guessing, and the user set it.
 
 ## Group member contributions
@@ -124,9 +124,9 @@ Charles O'Byrne designed, built, tested and documented the project, working with
 
 The hardest problems were not in the statistics. They were in getting a model to say exactly as much as the evidence supports, within a fixed budget.
 
-| Issue | What we did | Lesson |
+| Issue | What I did | Lesson |
 | --- | --- | --- |
-| Live runs kept failing in new ways: cut-off JSON, a timeout, a status that contradicted the data | An audit found the cause: the schemas allowed replies 15 to 20 times longer than the 1,000-token cap. We redesigned so each stage writes a small contract whose largest valid reply fits the cap, and code builds the reports | Bound the output in the schema, not the prompt. A request for "at most four items" is advice; a schema limit is a rule |
+| Live runs kept failing in new ways: cut-off JSON, a timeout, a status that contradicted the data | An audit found the cause: the schemas allowed replies 15 to 20 times longer than the 1,000-token cap. I redesigned so each stage writes a small contract whose largest valid reply fits the cap, and code builds the reports | Bound the output in the schema, not the prompt. A request for "at most four items" is advice; a schema limit is a rule |
 | The models overstated a weak fit ("described by a Gamma distribution"), and the Critic let it through | Extended the code's wording check, using the exact failed sentences as tests, and added a shared prompt rule | The final check on wording must be code. An AI Critic catches a lot, not everything |
 | One model's Critic deleted correct text, such as a mean of 90.47 because the evidence held 90.4698 | Counted wrong removals as failures in the model comparison | An over-strict checker is a failure too. It hides correct information |
 | The grounding check flagged "rather than a confirmed distribution" as an overclaim | Taught the negation check "rather than" and "instead of" | Regex checks need tests built from real model sentences |
@@ -138,19 +138,19 @@ The main lesson: **AI makes a system more useful only when code bounds what it c
 
 ## Changes since the proposal and TA check-ins
 
-The three AI roles and the workflow are the ones we proposed. What changed is how much each AI stage is trusted to write.
+The three AI roles and the workflow are the ones I proposed. What changed is how much each AI stage is trusted to write.
 
 | Area | Proposal | Final product | Why |
 | --- | --- | --- | --- |
 | AI 1, Data Analyst | Column meanings, quality flags, questions | The same, plus the columns that hold arrival timestamps and staff IDs, from which code computes an arrival rate and a resource count | Simulation needs those two inputs, and the data often contains them |
 | AI 2, Interpreter | Explanation and a possible simulation input | Explanation only. The simulation input is a card built by code, with copy-ready Arena and NumPy expressions | A model must never write the numbers an engineer pastes into a simulation |
 | AI 3, Critic | Corrections, cautions, removals | The same, applied to a report built by code: it marks items to remove or qualify, and never rewrites the report | Rewriting the whole report overran the output limit (Issues and lessons) |
-| Model | One text model; weigh quality, cost and speed | gpt-6.2-sol, chosen from 7 models | The TA asked us to test models for output against price, and our first model, gpt-4.1-mini, shuts down on 14 January 2027 |
+| Model | One text model; weigh quality, cost and speed | gpt-6.2-sol, chosen from 7 models | The TA asked me to test models for output against price, and my first model, gpt-4.1-mini, shuts down on 14 January 2027 |
 | Chat | Grounded follow-up questions | A read-only chat on a local model (Docker Model Runner), whose citations are checked in code | Questions cost no API credits, and the report data stays on the user's machine |
 | Human approval | A person confirms units and exclusions | The same, plus approval of each paid AI call against a cost estimate shown before the run | Personal API keys make every call real money |
 | Orchestration | Direct calls first, n8n considered | Direct calls only | Reasons in The glue |
 
-The TA's feedback at check-in was one sentence: test different AI models to get the wanted output for the price. It became the model comparison, which turned out to be required anyway: OpenAI is retiring our original model a month after the course ends.
+The TA's feedback at check-in was one sentence: test different AI models to get the wanted output for the price. It became the model comparison, which turned out to be required anyway: OpenAI is retiring my original model a month after the course ends.
 
 ## Ethics and the human role
 
@@ -167,20 +167,20 @@ This project reflects a wider shift in technical work. AI does not replace the e
 
 ## The pace of AI progress
 
-We felt the pace of change inside a single semester. The model we started with, gpt-4.1-mini, will be shut down on 14 January 2027, less than a month after this report is due. Replacing it was not optional.
+I felt the pace of change inside a single semester. The model I started with, gpt-4.1-mini, will be shut down on 14 January 2027, less than a month after this report is due. Replacing it was not optional.
 
 The comparison also showed that newer does not mean better for a given job:
 
 - The cheapest new model, gpt-6-luna, failed a third of its runs on an integration detail: replies split into two JSON parts.
 - A mid-tier model, gpt-6.1-terra, had an over-strict Critic that deleted correct text.
-- The model we chose costs about six times more per run than the old one ($0.015 against $0.0026), because it reasons before it answers.
+- The model I chose costs about six times more per run than the old one ($0.015 against $0.0026), because it reasons before it answers.
 
 The parts that will last are the ones that do not depend on a model: the code that calculates, the schemas that bound each reply, the checks that reject unsupported text, and the test set that scores any model the same way. Swapping in a new model is a one-line setting followed by a rerun of the same tests. That design choice matters more than the choice of model.
 
-If we built this again in one to three years:
+If I built this again in one to three years:
 
 - **Smaller and local:** a local model could likely run all three stages, removing API cost and keeping data on site. The local chat already points that way.
-- **Fewer workarounds:** providers are converging on strict structured output. The length-limit and two-part-reply issues we hit may disappear.
+- **Fewer workarounds:** providers are converging on strict structured output. The length-limit and two-part-reply issues I hit may disappear.
 - **More of the study:** an agent could go beyond the input to draft the simulation model itself in SimPy or Arena, under the same rule: code calculates, a person confirms.
 - **Still needed:** grounding checks and human approval. As models get more fluent, a confident wrong answer becomes harder to spot, not easier.
 
@@ -197,4 +197,4 @@ Known limits:
 
 Out of scope, as the proposal allowed: full simulation, queueing formulas, Excel upload, process discovery, optimization and n8n.
 
-**Conclusion.** Operations AI delivers what the proposal promised: three connected AI stages, a person confirming the setup, statistics and fits computed in code, a simulation input an engineer can paste, and grounded follow-up chat. It passes the proposal's own feasibility test, a 13-scenario regression and 297 automated tests, at about two cents per full run. The lesson we take from it reaches beyond this app: generative AI is most useful when code decides what is true and the AI explains it.
+**Conclusion.** Operations AI delivers what the proposal promised: three connected AI stages, a person confirming the setup, statistics and fits computed in code, a simulation input an engineer can paste, and grounded follow-up chat. It passes the proposal's own feasibility test, a 13-scenario regression and 297 automated tests, at about two cents per full run. The lesson I take from it reaches beyond this app: generative AI is most useful when code decides what is true and the AI explains it.

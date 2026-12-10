@@ -1,6 +1,27 @@
 # Operations AI
 
-This guide gets the test environment running on Windows.
+Operations AI is a Streamlit app that turns a messy CSV of task durations into numbers an
+industrial engineer or analyst can use. Python cleans the data, computes the statistics and fits
+the distributions. Three connected AI stages then work on those results: AI 1 suggests the
+duration column and its unit, AI 2 explains the results in plain language, and AI 3 critiques
+that explanation against the evidence. A person confirms the setup and approves every paid call.
+The result is a report with a simulation input you can paste. A local model answers follow-up
+questions about the finished report.
+
+Repository: https://github.com/charbobyrne/Operations_AI_GAIT17
+
+**AI services and keys**
+
+- **OpenAI API** (`OPENAI_API_KEY` in `.env`): runs AI 1 to AI 3 on `gpt-6.2-sol`. A run makes
+  at most three calls and costs about $0.023. Without a key, **Offline** mode runs the whole
+  app with no AI calls and no cost.
+- **Docker Model Runner with Qwen3** (optional): runs the local report chat. It needs no key;
+  see [docs/LOCAL_REPORT_CHAT.md](docs/LOCAL_REPORT_CHAT.md).
+- **Anthropic API** (optional, `ANTHROPIC_API_KEY`): only used by the model comparison script.
+
+**Start command** (after the setup below): `python -m streamlit run ui/streamlit_app.py`
+
+This guide gets the test environment running on Windows. It needs Python 3.11 or later.
 
 ## Setup
 

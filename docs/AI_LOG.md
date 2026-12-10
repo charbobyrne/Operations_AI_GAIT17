@@ -1,5 +1,18 @@
 # Operations AI assisted development log
 
+## 2026-12-10 - Report voice changed to "I" and the submission package
+
+- **Assistant or tool:** Claude Code (Claude Opus 5.5) development agent.
+- **Objective:** Write the report in the first person singular, since the developer built the
+  project alone.
+- **AI contribution:** found and replaced 20 uses of "we", "our" and "us" in the Markdown report
+  and the report doc, and rebuilt the Word copy.
+- **Files affected:** `docs/FINAL_PROJECT_REPORT.md`, `README.md`, `.gitignore`, both logs;
+  the report doc, Word copy and submission folder outside the repo. Also checked the course
+  instructions, built the code ZIP and the checklist, and ran the tests from the unpacked ZIP.
+- **Verification:** text searches of all three versions.
+- **Product OpenAI API:** not called. No product API credits were used.
+
 ## 2026-12-09 - De-essing the final video and v1.2
 
 - **Assistant or tool:** Claude Code (Claude Opus 5.5) development agent.
