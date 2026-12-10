@@ -66,7 +66,7 @@ We built the app with AI coding agents working under written rules, and logged e
   - `pytest` and `ruff` run before each commit;
   - every change gets a development-log entry, and AI help gets an AI-log entry.
 - **Cost safety, written as hard limits:** API keys stay in an untracked `.env`. Each run allows at most three calls, 20,000 input characters, 1,000 output tokens and a 60-second timeout, with SDK retries off. Loops, background polling and fan-out around API calls are forbidden.
-- **Tests never spend credits:** all 294 automated tests use offline mode or fake clients. Every live run was started by hand, one run per command.
+- **Tests never spend credits:** all 297 automated tests use offline mode or fake clients. Every live run was started by hand, one run per command.
 - **Plan, build, verify:** each step was planned against the proposal, built with tests, then checked with a bounded live run before the next step. The project assessment of 7 December turned the proposal into a numbered completion plan (P1 to P4, T1, V1 to V3), and we worked through it in order.
 
 The logs separate what the coding agent did from what the product's own API calls cost. For example, the 13-scenario regression on 7 December cost $0.27 in product API credits.
@@ -90,7 +90,7 @@ Plain Python ties the AI stages together. Typed contracts carry data between the
 The proposal left n8n open as an option. We kept direct calls for three reasons:
 
 - **Hard limits in one place:** the three-call limit, token caps and no-retry rule live in one client that tests can check.
-- **Testable offline:** a fake client stands in for the model, so 294 tests run without credits.
+- **Testable offline:** a fake client stands in for the model, so 297 tests run without credits.
 - **No extra service:** nothing else to host, secure or explain to a user.
 
 ## Evaluation and results
@@ -104,7 +104,7 @@ The final product passes the proposal's own feasibility test and every regressio
 | 13 test scenarios, live | Messy exports, clock-text durations, milliseconds, semicolon CSVs, an overloaded drive-thru, a bimodal warehouse | 13 of 13 pass: status and statistics identical to the offline run, three calls each, no rejected text; $0.27 in total |
 | Model comparison | 7 models from OpenAI and Anthropic, 15 runs each | gpt-6.2-sol chosen (see AI tools and models) |
 | Browser walkthrough | The whole OpenAI flow in the real interface | Passed; found and fixed one display gap |
-| Automated tests | Offline, with fake model clients | 294 pass |
+| Automated tests | Offline, with fake model clients | 297 pass |
 
 Two results matter more than the pass counts.
 
@@ -113,7 +113,7 @@ Two results matter more than the pass counts.
 
 ## Group member contributions
 
-Charles O'Byrne designed, built, tested and documented the project, working with AI coding agents. All 41 commits in the repository are his.
+Charles O'Byrne designed, built, tested and documented the project, working with AI coding agents. All 44 commits in the repository are his.
 
 - **Product:** the repository and test environment, data validation, statistics and fitting, the three AI stages, the final report and grounding checks, the interface and charts, the simulation-input card, and the local report chat.
 - **Safety and cost:** the API limits, the pre-run cost estimate and approval, and usage records.
@@ -197,4 +197,4 @@ Known limits:
 
 Out of scope, as the proposal allowed: full simulation, queueing formulas, Excel upload, process discovery, optimization and n8n.
 
-**Conclusion.** Operations AI delivers what the proposal promised: three connected AI stages, a person confirming the setup, statistics and fits computed in code, a simulation input an engineer can paste, and grounded follow-up chat. It passes the proposal's own feasibility test, a 13-scenario regression and 294 automated tests, at about two cents per full run. The lesson we take from it reaches beyond this app: generative AI is most useful when code decides what is true and the AI explains it.
+**Conclusion.** Operations AI delivers what the proposal promised: three connected AI stages, a person confirming the setup, statistics and fits computed in code, a simulation input an engineer can paste, and grounded follow-up chat. It passes the proposal's own feasibility test, a 13-scenario regression and 297 automated tests, at about two cents per full run. The lesson we take from it reaches beyond this app: generative AI is most useful when code decides what is true and the AI explains it.

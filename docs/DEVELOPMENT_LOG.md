@@ -1,5 +1,28 @@
 # Operations AI development log
 
+## 2026-12-09 - v1.2: final video audio and report counts
+
+### Changed
+
+- `scripts/deess_audio.py` (new): softens the harsh "s" sounds the microphone picked up in the
+  voiceover recording. It splits the audio at 4.8 kHz, compresses only the high band when it
+  spikes, and limits peaks; the picture is copied and the source is kept. Three strengths were
+  compared by ear: about 12.5 dB off the S peaks sounded lispy, about 5 dB left them too loud,
+  and about 6.5 dB (the committed settings) was chosen for the final video.
+- `tests/test_deess_audio.py` (new): pins the chosen settings and checks that the source is never
+  overwritten.
+- `docs/FINAL_PROJECT_REPORT.md` and the report doc: 297 tests and 44 commits.
+- README: how to run the de-esser.
+
+### Validation
+
+- `python -m pytest`: 297 passed. `python -m ruff check .`: clean. The script reproduces the
+  chosen file's levels (S peaks at -17.7 dB against -11.2 dB in the raw recording).
+
+### Next
+
+- Upload the final video by 2026-12-13; export the report PDF and code ZIP by 2026-12-18.
+
 ## 2026-12-09 - Readable chat dock, demo beats that prove the charts, first-frame stills
 
 ### Changed

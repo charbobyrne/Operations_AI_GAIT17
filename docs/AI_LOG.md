@@ -1,5 +1,21 @@
 # Operations AI assisted development log
 
+## 2026-12-09 - De-essing the final video and v1.2
+
+- **Assistant or tool:** Claude Code (Claude Opus 5.5) development agent.
+- **Objective:** Make the "s" sounds in the recorded voiceover less harsh, keep the chosen
+  setting in the repository, and bring the report counts up to date for v1.2.
+- **AI contribution:** measured the recording's high-frequency levels, made three de-essed copies
+  with ffmpeg at different strengths, wrote `scripts/deess_audio.py` and its test, and updated
+  the report, README and logs.
+- **Decisions influenced:** the developer chose the setting by listening: the strongest sounded
+  lispy and the gentlest left the S too loud.
+- **Files affected:** `scripts/deess_audio.py`, `tests/test_deess_audio.py`, `README.md`,
+  `docs/FINAL_PROJECT_REPORT.md`, both logs; the report doc outside the repo. The videos stay
+  outside the repository.
+- **Verification:** pytest and ruff clean; levels of the output measured with ffmpeg.
+- **Product OpenAI API:** not called. No product API credits were used.
+
 ## 2026-12-09 - Chat readability, demo beats and first-frame stills
 
 - **Assistant or tool:** Claude Code (Claude Opus 5.5) development agent.

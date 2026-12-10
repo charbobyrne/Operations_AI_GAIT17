@@ -91,6 +91,7 @@ Each live run is one bounded run, started by hand.
   - `python scripts/record_demo_video.py main` records a free Offline rehearsal. Add `--live` for the one paid take (about $0.023): it approves one column review and one run, three calls at most, and asks the local model one question.
   - `python scripts/record_demo_video.py needs-info` records the Offline "Needs more information" run.
   - `python scripts/cut_demo_clips.py` cuts the recordings into timed 1080p clips in `output/video/clips` (not committed).
+  - `python scripts/deess_audio.py <video.mp4>` softens harsh "s" sounds in the voiceover. It writes `<video>_deessed.mp4` next to the source and copies the picture untouched.
 
 `ANTHROPIC_API_KEY` in `.env` is optional. Only the T1 model comparison uses it.
 
